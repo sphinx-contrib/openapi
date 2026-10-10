@@ -11,7 +11,7 @@ RESTful API. Based on ``sphinxcontrib-httpdomain``.
 
 from importlib.metadata import distribution, PackageNotFoundError
 
-from sphinxcontrib.openapi import renderers, directive
+from sphinxcontrib.openapi import renderers, directive, utils
 
 try:
     __version__ = distribution(__name__).version
@@ -78,6 +78,12 @@ def setup(app):
             )
 
     app.setup_extension("sphinxcontrib.httpdomain")
+    for method in sorted(utils.HTTP_METHODS):
+        app.add_directive_to_domain(
+            "http",
+            "openapi-" + method,
+            directive.create_outbound_directive(method),
+        )
     app.connect("config-inited", _register_rendering_directives)
 
     return {"version": __version__, "parallel_read_safe": True}
