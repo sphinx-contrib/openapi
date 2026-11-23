@@ -224,6 +224,7 @@ The following options are boolean flags. Pass a flag without a value to enable i
 
 ``no-json-schema-description``
   Whether to disable rendering of both request and response JSON schema hints. An explicit ``false`` value leaves schema hints enabled.
+  Schema hints show separate alternatives for ``oneOf`` and ``anyOf``.
 
   :Type: Flag.
 
