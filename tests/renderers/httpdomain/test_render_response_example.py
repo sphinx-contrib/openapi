@@ -716,3 +716,25 @@ def test_render_response_status_code_default(testrenderer, oas_fragment):
            bar,42
         """.rstrip()
     )
+
+
+def test_all_authored_default_response_examples(fakestate, oas_fragment):
+    renderer = renderers.HttpdomainRenderer(fakestate, {"all-examples": True})
+    content = oas_fragment("""
+        application/json:
+          examples:
+            absent:
+              summary: No body declared
+            empty:
+              value: false
+            full:
+              value: true
+        """)
+    markup = "\n".join(renderer.render_response_example(content, "default"))
+
+    assert "``empty`` (``application/json``)" in markup
+    assert "``full`` (``application/json``)" in markup
+    assert markup.count("HTTP/1.1 000 Reason-Phrase") == 2
+    assert "   false" in markup
+    assert "   true" in markup
+    assert "No body declared" not in markup

@@ -103,7 +103,9 @@ def _iterexamples(media_types, example_preference, examples_from_schemas):
         )
 
         # Media-level examples take precedence over schema examples.
-        for example in (media_type.get("examples") or {}).values():
+        found = False
+        for name, example in (media_type.get("examples") or {}).items():
+            label = example.get("summary") or name
             if "externalValue" in example:
                 url = example["externalValue"]
                 if not url.startswith(("http://", "https://")):
@@ -118,25 +120,27 @@ def _iterexamples(media_types, example_preference, examples_from_schemas):
                     continue
 
                 # Fetched payloads are already serialized, even when empty.
-                yield content_type, response.text
-                break
-            if "value" in example:
-                yield (
-                    content_type,
-                    _format_example(content_type, example["value"], literal=literal),
-                )
-                break
-        else:
+                body = response.text
+            elif "value" in example:
+                body = _format_example(content_type, example["value"], literal=literal)
+            else:
+                continue
+            found = True
+            yield content_type, body, label
+
+        if not found:
             # No named example supplied a value. A falsey value still counts
             # as supplied, so test for keys rather than truthiness.
             if "example" in media_type:
                 value = media_type["example"]
             elif isinstance(schema, dict) and "example" in schema:
                 value = schema["example"]
-            elif "schema" in media_type and (
-                examples_from_schemas
-                or (isinstance(schema, dict) and schema.get("examples"))
-            ):
+            elif isinstance(schema, dict) and schema.get("examples"):
+                for index, value in enumerate(schema["examples"], 1):
+                    body = _format_example(content_type, value, literal=True)
+                    yield content_type, body, f"Example {index}"
+                continue
+            elif "schema" in media_type and examples_from_schemas:
                 try:
                     value = example_from_schema(schema)
                 except NoExampleError:
@@ -145,7 +149,11 @@ def _iterexamples(media_types, example_preference, examples_from_schemas):
             else:
                 continue
 
-            yield content_type, _format_example(content_type, value, literal=literal)
+            yield (
+                content_type,
+                _format_example(content_type, value, literal=literal),
+                "Example",
+            )
 
 
 def _get_markers_from_object(oas_object, schema):
@@ -283,6 +291,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
         "request-example-preference": _split_option,
         "response-example-preference": _split_option,
         "generate-examples-from-schemas": _flag_or_bool,
+        "all-examples": _flag_or_bool,
         "no-json-schema-description": _flag_or_bool,
         "request": _flag_or_bool,
         "examples": _flag_or_bool,
@@ -336,6 +345,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             options.get("response-example-preference", self._example_preference)
         )
         self._render_examples = bool(options.get("examples", True))
+        self._all_examples = bool(options.get("all-examples", False))
         self._generate_example_from_schema = bool(
             options.get(
                 "generate-examples-from-schemas", options.get("examples", False)
@@ -690,25 +700,38 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
     def render_request_body_example(self, request_body, endpoint, method):
         """Render OAS operation's requestBody's example."""
 
-        if not self._render_examples:
-            return
-
-        content_type, example = next(
-            _iterexamples(
-                request_body["content"],
-                self._request_example_preference,
-                self._generate_example_from_schema,
-            ),
-            (None, None),
-        )
-
-        if content_type is not None:
+        for content_type, example, label in self._examples(
+            request_body["content"], self._request_example_preference
+        ):
+            yield from self._render_example_label(content_type, label)
             yield ".. sourcecode:: http"
             yield ""
             yield f"   {method.upper()} {endpoint} HTTP/1.1"
             yield f"   Content-Type: {content_type}"
             yield ""
             yield from indented(example.splitlines())
+            if self._all_examples:
+                yield ""
+
+    def _examples(self, media_types, preference):
+        if not self._render_examples:
+            return
+
+        examples = _iterexamples(
+            media_types,
+            preference,
+            self._generate_example_from_schema and not self._all_examples,
+        )
+        for item in examples:
+            yield item
+            if not self._all_examples:
+                break
+
+    def _render_example_label(self, content_type, label):
+        if self._all_examples:
+            label = " ".join(str(label).split())
+            yield f"``{label}`` (``{content_type}``)"
+            yield ""
 
     def render_responses(self, responses):
         """Render OAS operation's responses."""
@@ -822,26 +845,11 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
                     yield f":resheadertype {header_name}: {markers}"
 
     def render_response_example(self, media_type, status_code):
-        if not self._render_examples:
-            return
+        for content_type, example, label in self._examples(
+            media_type, self._response_example_preference
+        ):
+            yield from self._render_example_label(content_type, label)
 
-        # OpenAPI 3.0 spec may contain more than one response media type, and
-        # each media type may contain more than one example. Rendering all
-        # invariants normally is not an option because the result will be hard
-        # to read and follow. The best option we can go with at this moment is
-        # to render first found example of either response media type. Users
-        # should control what to render by putting recommended example first in
-        # the list.
-        content_type, example = next(
-            _iterexamples(
-                media_type,
-                self._response_example_preference,
-                self._generate_example_from_schema,
-            ),
-            (None, None),
-        )
-
-        if content_type is not None:
             # According to OpenAPI v3 spec, status code may be a special value
             # - "default". It's not quite clear what to render in this case.
             # One possible option is to avoid rendering status code at all.
@@ -850,22 +858,23 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             # protocol line. That said, probably the best we can do at the
             # moment is to render some generic status.
             if status_code == "default":
-                status_code = "000"
+                example_status = "000"
                 status_text = "Reason-Phrase"
             else:
-                # According to OpenAPI v3 spec, status code may define a range
-                # of response codes. Since we're talking about rendered example
-                # here, we may show either code from range, but for the sake of
-                # simplicity let's pick the first one.
-                status_code = status_code.replace("XX", "00")
-                status_text = http.client.responses.get(int(status_code), "-")
+                # OpenAPI permits numeric status codes and uppercase ranges
+                # 1XX-5XX here; the special value "default" is handled above.
+                # For a range, show its first code in the rendered example.
+                example_status = str(status_code).replace("XX", "00")
+                status_text = http.client.responses.get(int(example_status), "-")
 
             yield ".. sourcecode:: http"
             yield ""
-            yield f"   HTTP/1.1 {status_code} {status_text}"
+            yield f"   HTTP/1.1 {example_status} {status_text}"
             yield f"   Content-Type: {content_type}"
             yield ""
             yield from indented(example.splitlines())
+            if self._all_examples:
+                yield ""
 
     def render_json_schema_description(self, schema, req_or_res):
         """Render JSON schema's description."""
