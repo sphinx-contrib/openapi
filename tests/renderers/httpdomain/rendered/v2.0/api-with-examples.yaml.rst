@@ -3,7 +3,8 @@
    **List API versions**
 
    :statuscode 200:
-      200 300 response
+      .. openapi-commonmark:: "200 300 response"
+
 
       .. sourcecode:: http
 
@@ -37,14 +38,16 @@
              ]
          }
    :statuscode 300:
-      200 300 response
+      .. openapi-commonmark:: "200 300 response"
+
 
 .. http:get:: /v2
 
    **Show API version details**
 
    :statuscode 200:
-      200 203 response
+      .. openapi-commonmark:: "200 203 response"
+
 
       .. sourcecode:: http
 
@@ -90,7 +93,8 @@
              }
          }
    :statuscode 203:
-      200 203 response
+      .. openapi-commonmark:: "200 203 response"
+
 
    **Response 200** (``application/json``)
 

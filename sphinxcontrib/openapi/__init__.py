@@ -11,7 +11,7 @@ RESTful API. Based on ``sphinxcontrib-httpdomain``.
 
 from importlib.metadata import distribution, PackageNotFoundError
 
-from sphinxcontrib.openapi import renderers, directive, utils
+from sphinxcontrib.openapi import commonmark, directive, renderers, utils
 
 try:
     __version__ = distribution(__name__).version
@@ -97,7 +97,7 @@ def setup(app):
     _enable_typed_header_fields()
     app.setup_extension("sphinxcontrib.httpdomain")
     _register_outbound_directives(app)
-
+    app.add_directive(commonmark.DIRECTIVE_NAME, commonmark.CommonMarkDirective)
     app.connect("config-inited", _register_rendering_directives)
     app.connect("env-before-read-docs", _clear_spec_cache)
 

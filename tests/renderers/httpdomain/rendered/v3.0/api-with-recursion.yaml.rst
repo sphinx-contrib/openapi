@@ -8,20 +8,24 @@
    :resjsonobj children[]: object
 
    :statuscode 200:
-      200 response
+      .. openapi-commonmark:: "200 response"
+
 
    :statuscode 300:
-      300 response
+      .. openapi-commonmark:: "300 response"
+
 
 .. http:get:: /v2
 
    **Show API version details**
 
    :statuscode 200:
-      200 response
+      .. openapi-commonmark:: "200 response"
+
 
    :statuscode 203:
-      203 response
+      .. openapi-commonmark:: "203 response"
+
 
    **Response 200** (``application/json``)
 

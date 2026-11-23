@@ -351,7 +351,11 @@ def test_render_paths_methods_order_custom(fakestate, oas_fragment):
     """Paths definition is rendered with HTTP methods ordered."""
 
     testrenderer = renderers.HttpdomainRenderer(
-        fakestate, {"http-methods-order": ["delete", "options", "get", "post"]}
+        fakestate,
+        {
+            "markup": "restructuredtext",
+            "http-methods-order": ["delete", "options", "get", "post"],
+        },
     )
 
     markup = textify(
@@ -395,7 +399,7 @@ def test_render_paths_methods_order_insensitive(fakestate, oas_fragment):
     """Paths definition is rendered with HTTP methods ordered."""
 
     testrenderer = renderers.HttpdomainRenderer(
-        fakestate, {"http-methods-order": ["gEt", "post"]}
+        fakestate, {"markup": "restructuredtext", "http-methods-order": ["gEt", "post"]}
     )
 
     markup = textify(
@@ -454,7 +458,9 @@ def test_render_paths_vendor_extensions_ignored(testrenderer, oas_fragment):
 def test_render_paths_filtering_paths(fakestate, oas_fragment):
     """Paths can be filtered using 'paths' option."""
 
-    testrenderer = renderers.HttpdomainRenderer(fakestate, {"paths": ["/resource_a"]})
+    testrenderer = renderers.HttpdomainRenderer(
+        fakestate, {"markup": "restructuredtext", "paths": ["/resource_a"]}
+    )
 
     markup = textify(
         testrenderer.render_paths(
@@ -484,7 +490,12 @@ def test_render_paths_filtering_include_exclude(fakestate, oas_fragment):
     """Paths can be filtered using 'include' and 'exclude' regexes."""
 
     testrenderer = renderers.HttpdomainRenderer(
-        fakestate, {"include": [r"/api/.*"], "exclude": [r".*/private"]}
+        fakestate,
+        {
+            "markup": "restructuredtext",
+            "include": [r"/api/.*"],
+            "exclude": [r".*/private"],
+        },
     )
 
     markup = textify(
@@ -565,7 +576,9 @@ def test_render_paths_filtering_unknown_paths(fakestate):
 def test_render_paths_filtering_methods(fakestate, oas_fragment):
     """Endpoints can be filtered by HTTP methods."""
 
-    testrenderer = renderers.HttpdomainRenderer(fakestate, {"methods": "GET"})
+    testrenderer = renderers.HttpdomainRenderer(
+        fakestate, {"markup": "restructuredtext", "methods": "GET"}
+    )
 
     markup = textify(
         testrenderer.render_paths(
