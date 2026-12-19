@@ -17,9 +17,15 @@ def textify(generator):
 
 
 @pytest.mark.parametrize(
-    ["statuscode"], [pytest.param("200"), pytest.param("4XX"), pytest.param("default")]
+    "statuscode, field",
+    [
+        ("200", "statuscode"),
+        ("2XX", "response"),
+        ("4XX", "response"),
+        ("default", "response"),
+    ],
 )
-def test_render_response_status_code(testrenderer, oas_fragment, statuscode):
+def test_render_response_status_code(testrenderer, oas_fragment, statuscode, field):
     """Path response's definition is rendered for any status code."""
 
     markup = textify(
@@ -31,11 +37,10 @@ def test_render_response_status_code(testrenderer, oas_fragment, statuscode):
         )
     )
     assert markup == textwrap.dedent(
-        """\
-        :statuscode %s:
+        f"""\
+        :{field} {statuscode}:
            An evidence.
         """.rstrip()
-        % statuscode
     )
 
 

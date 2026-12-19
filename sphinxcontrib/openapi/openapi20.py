@@ -55,8 +55,9 @@ def _httpresource(endpoint, method, properties, convert):
             yield ""
 
     # print response status codes
-    for status, response in sorted(responses.items()):
-        yield "{indent}:status {status}:".format(**locals())
+    for status, response in sorted(responses.items(), key=lambda item: str(item[0])):
+        field = "response" if utils.is_special_response_code(status) else "status"
+        yield f"{indent}:{field} {status}:"
         for line in convert(response.get("description", "")).splitlines():
             yield "{indent}{indent}{line}".format(**locals())
 

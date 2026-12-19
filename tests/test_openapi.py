@@ -698,7 +698,7 @@ class TestOpenApi2HttpDomain:
 
                :status 201:
                   ~ some useful description ~
-               :status default:
+               :response default:
                   ~ some useful description ~
 
                :>json integer int_field:
@@ -2272,6 +2272,58 @@ def test_openapi_examples_compatibility(
     assert ("highlight-http" in rendered_html) == render_examples
     # Schema descriptions remain available when examples are disabled.
     assert "Response JSON Array" in rendered_html
+
+
+@pytest.mark.parametrize("renderer", ["httpdomain", "httpdomain:old"])
+@pytest.mark.parametrize("version", ["3.0.3", "3.1.0"])
+def test_openapi_response_code_ranges(tmpdir, run_sphinx, renderer, version):
+    tmpdir.join("src", "test-spec.yaml").write_text(
+        textwrap.dedent(f"""\
+            openapi: {version}
+            info:
+              title: Status codes
+              version: "1.0"
+            paths:
+              /test:
+                get:
+                  responses:
+                    '200':
+                      description: A successful response.
+                    '4XX':
+                      description: A client error.
+                    default:
+                      description: A fallback response.
+            """),
+        encoding="utf-8",
+    )
+
+    warnings = run_sphinx("test-spec.yaml", renderer=renderer)
+    assert "HTTP status code must be an integer" not in warnings
+    rendered_html = tmpdir.join("out", "index.html").read_text("utf-8")
+    assert "4XX" in rendered_html
+    assert "default" in rendered_html
+    assert "A client error." in rendered_html
+    assert "A fallback response." in rendered_html
+
+
+def test_swagger_default_response():
+    spec = {
+        "swagger": "2.0",
+        "paths": {
+            "/test": {
+                "get": {
+                    "responses": {
+                        200: {"description": "A successful response."},
+                        "default": {"description": "A fallback response."},
+                    }
+                }
+            }
+        },
+    }
+    renderer = renderers.HttpdomainOldRenderer(None, {})
+    markup = "\n".join(renderer.render_restructuredtext_markup(spec))
+    assert ":status 200:" in markup
+    assert ":response default:" in markup
 
 
 class TestConvertJsonSchema:
