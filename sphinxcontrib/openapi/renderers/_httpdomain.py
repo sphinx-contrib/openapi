@@ -133,17 +133,18 @@ def _get_markers_from_object(oas_object, schema):
     """Retrieve a bunch of OAS object markers."""
 
     markers = []
+    if isinstance(schema, bool):
+        schema = {}
 
     schema_type = _get_schema_type(schema)
     if schema_type:
-        if schema.get("format"):
-            schema_type = f"{schema_type}:{schema['format']}"
-        elif schema.get("enum"):
-            schema_type = f"{schema_type}:enum"
-        if isinstance(schema_type, list):
-            markers = schema_type
-        else:
-            markers.append(schema_type)
+        schema_types = schema_type if isinstance(schema_type, list) else [schema_type]
+        for item_type in schema_types:
+            if item_type != "null" and schema.get("format"):
+                item_type = f"{item_type}:{schema['format']}"
+            elif item_type != "null" and schema.get("enum"):
+                item_type = f"{item_type}:enum"
+            markers.append(item_type)
     elif schema.get("enum"):
         markers.append("enum")
 
@@ -179,6 +180,9 @@ def _is_2xx_status(status_code):
 def _get_schema_type(schema):
     """Retrieve schema type either by reading 'type' or guessing."""
 
+    if isinstance(schema, bool):
+        return None
+
     # There are a lot of OpenAPI specs out there that may lack 'type' property
     # in their schemas. I fount no explanations on what is expected behaviour
     # in this case neither in OpenAPI nor in JSON Schema specifications. Thus
@@ -193,6 +197,17 @@ def _get_schema_type(schema):
             schema_type = None
     else:
         schema_type = schema["type"]
+    return schema_type
+
+
+def _get_single_schema_type(schema):
+    """Choose a type to traverse without discarding the other type markers."""
+
+    schema_type = _get_schema_type(schema)
+    if isinstance(schema_type, list):
+        return next(
+            (item_type for item_type in schema_type if item_type != "null"), "null"
+        )
     return schema_type
 
 
@@ -538,7 +553,15 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             if is_json and isinstance(schema, dict)
             else []
         )
-        if multiple or not is_json or (isinstance(schema, dict) and not fields):
+        has_type_array = isinstance(schema, dict) and isinstance(
+            schema.get("type"), list
+        )
+        if (
+            multiple
+            or not is_json
+            or has_type_array
+            or (isinstance(schema, dict) and not fields)
+        ):
             yield ""
             yield f"**Request body** (``{media_type}``)"
             yield ""
@@ -547,6 +570,11 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             return
 
         if fields:
+            if has_type_array:
+                yield ", ".join(
+                    f"``{marker}``" for marker in _get_markers_from_object({}, schema)
+                )
+                yield ""
             yield from fields
         elif (
             media_type.split(";", 1)[0].strip().lower()
@@ -646,12 +674,13 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             yield ""
 
         fields = list(self.render_json_schema_description(schema, "res"))
-        if fields:
-            yield from fields
-        else:
+        if not fields or isinstance(schema.get("type"), list):
             markers = _get_markers_from_object({}, schema)
             if markers:
                 yield ", ".join(f"``{marker}``" for marker in markers)
+                if fields:
+                    yield ""
+        yield from fields
 
     def render_response(self, status_code, response):
         """Render OAS operation's response."""
@@ -762,20 +791,21 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
         """Render JSON schema's description."""
 
         def _resolve_combining_schema(schema):
-            if "oneOf" in schema:
-                # The part with merging is a vague one since I only found a
-                # single 'oneOf' example where such merging was assumed, and no
-                # explanations in the spec itself.
-                merged_schema = schema.copy()
-                merged_schema.update(merged_schema.pop("oneOf")[0])
-                return merged_schema
+            if isinstance(schema, bool):
+                return schema
 
-            elif "anyOf" in schema:
-                # The part with merging is a vague one since I only found a
-                # single 'oneOf' example where such merging was assumed, and no
-                # explanations in the spec itself.
+            if "oneOf" in schema or "anyOf" in schema:
                 merged_schema = schema.copy()
-                merged_schema.update(merged_schema.pop("anyOf")[0])
+                keyword = "oneOf" if "oneOf" in schema else "anyOf"
+                # Describe the first variant that can allow a value.
+                first = next(
+                    (item for item in merged_schema.pop(keyword) if item is not False),
+                    False,
+                )
+                if first is False:
+                    return False
+                if first is not True:
+                    merged_schema.update(first)
                 return merged_schema
 
             elif "allOf" in schema:
@@ -786,6 +816,10 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
                 # object type.
                 merged_schema = schema.copy()
                 for item in merged_schema.pop("allOf"):
+                    if item is False:
+                        return False
+                    if item is True:
+                        continue
                     merged_schema = _merge_mappings(merged_schema, copy.deepcopy(item))
                 return merged_schema
 
@@ -796,7 +830,9 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             return schema
 
         def _traverse_schema(schema, name, is_required=False):
-            schema_type = _get_schema_type(schema)
+            if isinstance(schema, bool):
+                return
+            schema_type = _get_single_schema_type(schema)
 
             if {"oneOf", "anyOf", "allOf"} & schema.keys():
                 # Since an item can represented by either or any schema from
@@ -828,7 +864,11 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
                     )
 
             elif schema_type == "array":
-                yield from _traverse_schema(schema["items"], f"{name}[]")
+                if name and (
+                    isinstance(schema.get("type"), list) or "items" not in schema
+                ):
+                    yield name, schema, is_required
+                yield from _traverse_schema(schema.get("items", True), f"{name}[]")
 
             elif "enum" in schema:
                 yield name, schema, is_required
@@ -837,7 +877,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
                 yield name, schema, is_required
 
         schema = _resolve_combining_schema(schema)
-        schema_type = _get_schema_type(schema)
+        schema_type = _get_single_schema_type(schema)
 
         # On root level, httpdomain supports only 'object' and 'array' response
         # types. If it's something else, let's do not even try to render it.
@@ -867,11 +907,11 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
         # we're about to render is an array, there's no need to render that
         # array in the first place.
         if schema_type == "array":
-            schema = schema["items"]
+            schema = schema.get("items", True)
 
-            # Even if a root element is an array, items it contain must not be
-            # of a primitive types.
-            if _get_schema_type(schema) not in {"object", "array"}:
+            # Even if a root element is an array, its items must not be
+            # primitive types to produce fields.
+            if _get_single_schema_type(schema) not in {"object", "array"}:
                 return
 
         for name, schema, is_required in _traverse_schema(schema, ""):
