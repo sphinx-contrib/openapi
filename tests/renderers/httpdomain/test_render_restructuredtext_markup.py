@@ -766,3 +766,112 @@ def test_oas2_inherited_request_body(testrenderer):
     assert "POST /resources HTTP/1.1" in markup
     assert '"name": "An inherited body"' in markup
     assert ":statuscode 201:" in markup
+
+
+@pytest.mark.parametrize("provided_example", [False, True])
+@pytest.mark.parametrize(
+    "options, expected_codes, generated",
+    [
+        ({}, ["200"], False),
+        ({"examples": True}, ["200", "400", "000"], True),
+        ({"examples": False}, [], False),
+        ({"generate-examples-from-schemas": True}, ["200"], True),
+        (
+            {"examples": True, "generate-examples-from-schemas": False},
+            ["200", "400", "000"],
+            False,
+        ),
+        ({"examples": False, "generate-examples-from-schemas": True}, [], False),
+        ({"examples": True, "response-examples-for": "400"}, ["400"], True),
+        ({"examples": True, "response-examples-for": []}, [], True),
+    ],
+)
+def test_legacy_examples(
+    fakestate, provided_example, options, expected_codes, generated
+):
+    media = {"schema": {"type": "object", "properties": {"name": {"type": "string"}}}}
+    if provided_example:
+        media["example"] = {"name": "A supplied example"}
+    content = {"application/json": media}
+    spec = {
+        "openapi": "3.0.3",
+        "info": {"title": "An example API", "version": "1.0"},
+        "paths": {
+            "/resources": {
+                "post": {
+                    "requestBody": {"content": content},
+                    "responses": {
+                        status: {"description": "A response.", "content": content}
+                        for status in ("200", "400", "default")
+                    },
+                }
+            }
+        },
+    }
+    renderer = renderers.HttpdomainRenderer(fakestate, options)
+    markup = textify(renderer.render_restructuredtext_markup(spec))
+    render_examples = options.get("examples", True) and (provided_example or generated)
+    assert ("POST /resources HTTP/1.1" in markup) == render_examples
+    assert [
+        line.split()[1]
+        for line in markup.splitlines()
+        if line.strip().startswith("HTTP/1.1")
+    ] == (expected_codes if render_examples else [])
+    assert ":reqjson name:" in markup
+    assert ":resjson name:" in markup
+    if render_examples:
+        expected_value = "A supplied example" if provided_example else "string"
+        assert f'"name": "{expected_value}"' in markup
+
+
+@pytest.mark.parametrize(
+    "options, request_hints, response_hints",
+    [
+        ({}, True, True),
+        ({"request": True}, True, True),
+        ({"request": False}, False, True),
+        ({"no-json-schema-description": True}, False, False),
+        ({"no-json-schema-description": False}, True, True),
+        ({"request": True, "no-json-schema-description": True}, False, False),
+    ],
+)
+def test_legacy_request(
+    fakestate, oas_fragment, options, request_hints, response_hints
+):
+    spec = oas_fragment("""
+        openapi: 3.0.3
+        info:
+          title: An example API
+          version: "1.0"
+        paths:
+          /resources:
+            post:
+              requestBody:
+                content:
+                  application/json: &json
+                    schema:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                    example:
+                      name: A supplied example
+                  application/x-www-form-urlencoded:
+                    schema:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+              responses:
+                '200':
+                  description: A response.
+                  content:
+                    application/json: *json
+        """)
+    renderer = renderers.HttpdomainRenderer(fakestate, options)
+    markup = textify(renderer.render_restructuredtext_markup(spec))
+    assert (":reqjson name:" in markup) == request_hints
+    assert (":form name:" in markup) == request_hints
+    assert (":resjson name:" in markup) == response_hints
+    assert "POST /resources HTTP/1.1" in markup
+    assert "HTTP/1.1 200 OK" in markup

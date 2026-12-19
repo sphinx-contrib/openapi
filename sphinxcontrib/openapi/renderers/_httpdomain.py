@@ -197,6 +197,17 @@ _merge_mappings = deepmerge.Merger(
 ).merge
 
 
+def _flag_or_bool(argument):
+    if argument is None:
+        return True
+    val = str(argument).strip().lower()
+    if val in ("true", "yes", "1"):
+        return True
+    if val in ("false", "no", "0"):
+        return False
+    raise ValueError(f"Invalid boolean value: {argument}")
+
+
 class HttpdomainRenderer(abc.RestructuredTextRenderer):
     """Render OpenAPI v3 using `sphinxcontrib-httpdomain` extension."""
 
@@ -210,6 +221,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
     option_spec = {
         "info": directives.flag,
         "markup": functools.partial(directives.choice, values=_markup_converters),
+        "format": str,
         "http-methods-order": _split_option,
         "security": directives.flag,
         "response-examples-for": _split_option,
@@ -217,24 +229,42 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
         "example-preference": _split_option,
         "request-example-preference": _split_option,
         "response-example-preference": _split_option,
-        "generate-examples-from-schemas": directives.flag,
-        "no-json-schema-description": directives.flag,
+        "generate-examples-from-schemas": _flag_or_bool,
+        "no-json-schema-description": _flag_or_bool,
+        "request": _flag_or_bool,
+        "examples": _flag_or_bool,
     }
 
     def __init__(self, state, options):
         super().__init__(state, options)
 
-        self._convert_markup = self._markup_converters[
-            options.get("markup", "commonmark")
-        ]
+        markup = options.get("markup")
+        if "format" in options:
+            # Keep the notice visible in build output without making -W fail.
+            logger.info(
+                "OpenAPI: The :format: option is deprecated; use :markup: instead "
+                "(commonmark for markdown, restructuredtext for rst)."
+            )
+            if markup is None:
+                fmt = str(options["format"]).strip().lower()
+                if fmt == "markdown":
+                    markup = "commonmark"
+                elif fmt in ("rst", "restructuredtext"):
+                    markup = "restructuredtext"
+        self._convert_markup = self._markup_converters[markup or "commonmark"]
         self._security = None
         self._security_schemes = {}
         self._http_methods_order = [
             http_method.lower() for http_method in options.get("http-methods-order", [])
         ]
-        self._response_examples_for = options.get(
-            "response-examples-for", self._response_examples_for
-        )
+        response_examples_for = options.get("response-examples-for")
+        if isinstance(response_examples_for, str):
+            response_examples_for = _split_option(response_examples_for)
+        if response_examples_for is not None:
+            self._response_examples_for = {str(code) for code in response_examples_for}
+        elif options.get("examples"):
+            self._response_examples_for = None
+
         self._request_parameters_order = [
             parameter_type.lower()
             for parameter_type in options.get(
@@ -248,8 +278,18 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
         self._response_example_preference = options.get(
             "response-example-preference", self._example_preference
         )
-        self._generate_example_from_schema = "generate-examples-from-schemas" in options
-        self._json_schema_description = "no-json-schema-description" not in options
+        self._render_examples = bool(options.get("examples", True))
+        self._generate_example_from_schema = bool(
+            options.get(
+                "generate-examples-from-schemas", options.get("examples", False)
+            )
+        )
+        self._json_schema_description = not options.get(
+            "no-json-schema-description", False
+        )
+        self._request_json_schema_description = (
+            self._json_schema_description and options.get("request", True)
+        )
 
     def render_restructuredtext_markup(self, spec):
         """Spec render entry point."""
@@ -405,7 +445,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
     def render_request_body(self, request_body, endpoint, method):
         """Render OAS operation's requestBody."""
 
-        if self._json_schema_description:
+        if self._request_json_schema_description:
             content = request_body["content"]
             for media_type, representation in content.items():
                 yield from self.render_request_schema(
@@ -468,6 +508,9 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
 
     def render_request_body_example(self, request_body, endpoint, method):
         """Render OAS operation's requestBody's example."""
+
+        if not self._render_examples:
+            return
 
         content_type, example = next(
             _iterexamples(
@@ -547,7 +590,14 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             self._convert_markup(response["description"]).strip().splitlines()
         )
 
-        if "content" in response and status_code in self._response_examples_for:
+        if (
+            self._render_examples
+            and "content" in response
+            and (
+                self._response_examples_for is None
+                or status_code in self._response_examples_for
+            )
+        ):
             yield ""
             yield from indented(
                 self.render_response_example(response["content"], status_code)
@@ -586,6 +636,9 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
                     yield f":resheadertype {header_name}: {markers}"
 
     def render_response_example(self, media_type, status_code):
+        if not self._render_examples:
+            return
+
         # OpenAPI 3.0 spec may contain more than one response media type, and
         # each media type may contain more than one example. Rendering all
         # invariants normally is not an option because the result will be hard

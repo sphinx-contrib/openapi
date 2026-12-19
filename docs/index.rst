@@ -86,6 +86,12 @@ The following options take a value.
   :Type: One of ``commonmark``, ``restructuredtext``
   :Default: ``commonmark``
 
+``format``
+  Deprecated alias for ``markup``. ``markdown`` selects ``commonmark``;
+  ``rst`` and ``restructuredtext`` select ``restructuredtext``.
+  An explicit ``markup`` option takes precedence.
+  The deprecation notice appears in normal Sphinx build output without failing a ``-W`` build.
+
 ``http-methods-order``
   The preferred order in which to output HTTP methods.
 
@@ -103,6 +109,8 @@ The following options take a value.
 
 ``response-examples-for``
   The response codes to render samples for.
+
+  An explicit value overrides the response selection implied by ``examples: true``.
 
   :Type: A whitespace-delimited sequence of strings, with each string corresponding to an `HTTP status code <https://spec.openapis.org/oas/v3.1.0#http-status-codes>`__ that response examples should be rendered for.
   :Default: ``["200", "201", "202", "2XX"]``
@@ -131,7 +139,26 @@ The following options take a value.
   :Type: A whitespace-delimited sequence of strings, with each string corresponding to a `supported media type <https://spec.openapis.org/oas/v3.1.0#media-types>`__.
   :Default: Defaults to the value of ``example-preference``, or ``None``
 
-The following options are boolean flags.
+The following options are boolean flags. Pass a flag without a value to enable it.
+``examples``, ``request``, ``generate-examples-from-schemas`` and
+``no-json-schema-description`` also accept an explicit ``true`` or ``false``.
+
+``examples``
+
+  Controls rendering of request and response examples. If enabled, examples are generated from schemas when not supplied in the spec, and examples are rendered for all response codes unless ``response-examples-for`` is set.
+  If disabled, neither supplied nor generated examples are rendered.
+
+  :Type: Flag.
+  :Default: Supplied examples are rendered for requests and selected responses, but examples are not generated from schemas.
+
+``request``
+
+  Controls rendering of request body descriptions independently of examples and response schema hints.
+  Unlike the old renderer, the request structure is described in the rendered operation rather than dumped as a raw JSON schema.
+  ``no-json-schema-description`` takes precedence over this option.
+
+  :Type: Flag.
+  :Default: Enabled.
 
 ``info``
 
@@ -141,13 +168,14 @@ The following options are boolean flags.
 
 ``generate-examples-from-schemas``
 
-  Whether examples should be generated from the schema if they are not provided in the spec. If unset, examples will not be generated.
+  Whether examples should be generated from the schema if they are not provided in the spec. If unset, examples will only be generated when ``examples`` is enabled.
+  An explicit value overrides the generation setting implied by ``examples``, but ``examples: false`` always suppresses rendering.
 
   :Type: Flag.
 
 ``no-json-schema-description``
 
-  Whether to disable rendering of JSON schema hints.
+  Whether to disable rendering of both request and response JSON schema hints. An explicit ``false`` value leaves schema hints enabled.
 
   :Type: Flag.
 
