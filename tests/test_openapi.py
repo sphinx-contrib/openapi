@@ -8,6 +8,7 @@ Tests some stuff of ``sphinxcontrib.openapi`` module.
 :license: BSD, see LICENSE for details.
 """
 
+import html
 import json
 import os
 import textwrap
@@ -2198,6 +2199,59 @@ def test_openapi3_examples(tmpdir, run_sphinx, render_examples):
     rendered_html = tmpdir.join("out", "index.html").read_text("utf-8")
 
     assert ("<strong>Example response:</strong>" in rendered_html) == render_examples
+
+
+@pytest.mark.parametrize("renderer", ["httpdomain:old", "httpdomain"])
+@pytest.mark.parametrize("external", [False, True])
+def test_openapi3_timestamp_examples(tmp_path, run_sphinx, renderer, external):
+    src = tmp_path / "src"
+    schema = textwrap.dedent("""\
+        type: object
+        properties:
+          timestamp:
+            type: string
+            format: date-time
+          date:
+            type: string
+            format: date
+        example:
+          timestamp: 2000-01-23T04:56:07.000+00:00
+          date: 2000-01-23
+        """)
+    spec = textwrap.dedent("""\
+        openapi: 3.0.1
+        info:
+          title: Timestamp examples
+          version: 1.0.0
+        paths:
+          /test:
+            get:
+              responses:
+                "200":
+                  description: Successful operation
+                  content:
+                    application/json:
+                      schema:
+                        $ref: '%s'
+        """)
+    if external:
+        (src / "response.yaml").write_text(schema, encoding="utf-8")
+        spec = spec % "response.yaml"
+    else:
+        spec = (spec % "#/components/schemas/TestResponse") + (
+            "components:\n  schemas:\n    TestResponse:\n"
+            + textwrap.indent(schema, "      ")
+        )
+    (src / "test-spec.yaml").write_text(spec, encoding="utf-8")
+
+    options = {"examples": True} if renderer == "httpdomain:old" else {}
+    run_sphinx("test-spec.yaml", options=options, renderer=renderer)
+
+    rendered_html = html.unescape(
+        (tmp_path / "out" / "index.html").read_text(encoding="utf-8")
+    )
+    assert '"2000-01-23T04:56:07.000+00:00"' in rendered_html
+    assert '"2000-01-23"' in rendered_html
 
 
 class TestConvertJsonSchema:

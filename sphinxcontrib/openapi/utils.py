@@ -27,6 +27,22 @@ except ImportError:
     requests = None
 
 
+class _OpenAPILoader(yaml.SafeLoader):
+    pass
+
+
+# OpenAPI dates and date-times are strings. Keep their original spelling,
+# including fractional seconds and offsets, instead of creating date objects.
+_OpenAPILoader.add_constructor(
+    "tag:yaml.org,2002:timestamp", _OpenAPILoader.construct_scalar
+)
+
+
+def load_yaml(stream):
+    """Safely load OpenAPI YAML without coercing timestamps to date objects."""
+    return yaml.load(stream, Loader=_OpenAPILoader)
+
+
 def _retrieve_resource(uri):
     """Retrieve a JSON or YAML document referenced by an OpenAPI spec."""
     scheme, _, path, _, _ = urlsplit(uri)
@@ -36,11 +52,11 @@ def _retrieve_resource(uri):
     if scheme in ("http", "https") and requests is not None:
         response = requests.get(uri)
         response.raise_for_status()
-        contents = yaml.safe_load(response.content) if is_yaml else response.json()
+        contents = load_yaml(response.content) if is_yaml else response.json()
     else:
         with closing(urlopen(uri)) as response:
             text = response.read().decode("utf-8")
-            contents = yaml.safe_load(text) if is_yaml else json.loads(text)
+            contents = load_yaml(text) if is_yaml else json.loads(text)
 
     # OpenAPI documents (and their fragments) aren't necessarily JSON Schemas.
     return referencing.Resource.opaque(contents)

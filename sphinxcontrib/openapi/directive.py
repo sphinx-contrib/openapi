@@ -12,7 +12,8 @@ import functools
 
 from docutils.parsers.rst import directives
 from sphinx.util.docutils import SphinxDirective
-import yaml
+
+from sphinxcontrib.openapi.utils import load_yaml
 
 
 # Locally cache spec to speedup processing of same spec file in multiple
@@ -20,7 +21,7 @@ import yaml
 @functools.lru_cache
 def _get_spec(abspath, encoding):
     with open(abspath, encoding=encoding) as stream:
-        return yaml.safe_load(stream)
+        return load_yaml(stream)
 
 
 def create_directive_from_renderer(renderer_cls):
