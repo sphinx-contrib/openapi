@@ -199,6 +199,10 @@ The following options are boolean flags. Pass a flag without a value to enable i
 
   Whether examples should be generated from the schema if they are not provided in the spec. If unset, examples will only be generated when ``examples`` is enabled.
   An explicit value overrides the generation setting implied by ``examples``, but ``examples: false`` always suppresses rendering.
+  Generation is best effort. For OpenAPI 3.1, it handles nullable type
+  arrays, boolean schemas, and positional array constraints in
+  ``prefixItems``. If the generator determines that a schema permits no
+  values, it skips the example for that media type.
 
   :Type: Flag.
 

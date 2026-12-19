@@ -16,7 +16,7 @@ import sphinx_mdinclude
 
 from sphinxcontrib.openapi import _lib2to3 as lib2to3, utils
 from sphinxcontrib.openapi.renderers import abc
-from sphinxcontrib.openapi.schema_utils import example_from_schema
+from sphinxcontrib.openapi.schema_utils import NoExampleError, example_from_schema
 
 CaseInsensitiveDict = requests.structures.CaseInsensitiveDict
 
@@ -121,7 +121,10 @@ def _iterexamples(media_types, example_preference, examples_from_schemas):
                 examples_from_schemas
                 or (isinstance(schema, dict) and schema.get("examples"))
             ):
-                value = example_from_schema(schema)
+                try:
+                    value = example_from_schema(schema)
+                except NoExampleError:
+                    continue
                 literal = True
             else:
                 continue
