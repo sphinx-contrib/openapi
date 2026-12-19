@@ -356,6 +356,53 @@ def test_generate_example_from_schema(schema, expected):
     assert example_from_schema(schema) == expected
 
 
+@pytest.mark.parametrize("value", [0, False, None, "", [], {}, {"value": False}])
+def test_schema_examples(value):
+    assert example_from_schema({"examples": [value, "fallback"]}) == value
+
+
+def test_schema_example_precedes_examples():
+    assert example_from_schema({"example": None, "examples": ["fallback"]}) is None
+
+
+@pytest.mark.parametrize(
+    "schema, expected",
+    [
+        ({"type": "string", "examples": []}, "string"),
+        (
+            {"type": "object", "properties": {"name": {"examples": [False]}}},
+            {"name": False},
+        ),
+        ({"type": "array", "items": {"examples": [0]}}, [0, 0]),
+        ({"oneOf": [{"examples": [0]}, {"type": "string"}]}, 0),
+        ({"anyOf": [{"examples": [False]}, {"type": "string"}]}, False),
+        ({"allOf": [{"type": "boolean"}, {"examples": [False]}]}, False),
+        ({"allOf": [{"examples": [False]}, {"type": "boolean"}]}, False),
+        ({"allOf": [{"examples": [None]}, {"examples": []}]}, None),
+        (
+            {
+                "allOf": [
+                    {"type": "array", "items": {"type": "integer"}},
+                    {"examples": [[]]},
+                ]
+            },
+            [],
+        ),
+        (
+            {
+                "allOf": [
+                    {"type": "object", "properties": {"name": {"type": "string"}}},
+                    {"examples": []},
+                ]
+            },
+            {"name": "string"},
+        ),
+    ],
+)
+def test_schema_examples_in_generation(schema, expected):
+    assert example_from_schema(schema) == expected
+
+
 @pytest.mark.parametrize("combining_keyword", ["oneOf", "anyOf"])
 @pytest.mark.parametrize(
     "first_schema, expected_item",
