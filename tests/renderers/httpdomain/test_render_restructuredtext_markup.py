@@ -627,6 +627,23 @@ def test_openapi31_skip_impossible_examples(fakestate, oas_fragment):
     assert "No example, but still described." in markup
 
 
+def test_openapi31_operation_without_responses(testrenderer, oas_fragment):
+    spec = oas_fragment("""
+        openapi: 3.1.0
+        info:
+          title: Incomplete responses
+          version: "1.0"
+        paths:
+          /resources:
+            get:
+              summary: List resources
+        """)
+    markup = textify(testrenderer.render_restructuredtext_markup(spec))
+    assert ".. http:get:: /resources" in markup
+    assert "**List resources**" in markup
+    assert ":statuscode" not in markup
+
+
 def test_openapi31_nullable_body_descriptions(testrenderer, oas_fragment):
     spec = oas_fragment("""
         openapi: 3.1.0
