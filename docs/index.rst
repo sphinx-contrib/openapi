@@ -92,6 +92,22 @@ The following options take a value.
   An explicit ``markup`` option takes precedence.
   The deprecation notice appears in normal Sphinx build output without failing a ``-W`` build.
 
+``paths``
+  Select a whitespace-delimited list of paths from the spec.
+  An unknown path is an error. When ``paths`` is set, ``include`` is ignored.
+
+``include``
+  Select paths that match any of the whitespace-delimited regular expressions.
+  Patterns match from the beginning of each path.
+
+``exclude``
+  Remove selected paths that match any of the whitespace-delimited regular expressions.
+  Patterns match from the beginning of each path.
+
+``methods``
+  Limit the operations rendered for each selected path to a whitespace-delimited list of HTTP methods.
+  Method names are case-insensitive.
+
 ``http-methods-order``
   The preferred order in which to output HTTP methods.
 

@@ -6,6 +6,7 @@ import copy
 import functools
 import http.client
 import json
+import re
 
 import deepmerge
 import docutils.parsers.rst.directives as directives
@@ -42,6 +43,10 @@ def _split_option(value):
     if not tokens:
         raise ValueError("expected one or more whitespace delimited values")
     return tokens
+
+
+def _option_tokens(value):
+    return _split_option(value) if isinstance(value, str) else value
 
 
 def _iterinorder(iterable, order_by, key=lambda x: x, case_sensitive=False):
@@ -233,6 +238,10 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
         "no-json-schema-description": _flag_or_bool,
         "request": _flag_or_bool,
         "examples": _flag_or_bool,
+        "paths": _split_option,
+        "include": _split_option,
+        "exclude": _split_option,
+        "methods": _split_option,
     }
 
     def __init__(self, state, options):
@@ -315,14 +324,53 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
     def render_paths(self, paths):
         """Render OAS paths item."""
 
-        for endpoint, path in paths.items():
-            common_parameters = path.pop("parameters", [])
-
-            methods = [
-                method for method in path if method.lower() in utils.HTTP_METHODS
+        if "paths" in self._options:
+            expected_paths = set(_option_tokens(self._options["paths"]))
+            if missing_paths := expected_paths.difference(paths):
+                missing = ", ".join(sorted(missing_paths))
+                raise ValueError(
+                    f"One or more paths are not defined in the spec: {missing}."
+                )
+            paths_to_render = [path for path in paths if path in expected_paths]
+        elif "include" in self._options:
+            patterns = [
+                re.compile(pattern)
+                for pattern in _option_tokens(self._options["include"])
             ]
+            paths_to_render = list(
+                dict.fromkeys(
+                    path
+                    for pattern in patterns
+                    for path in paths
+                    if pattern.match(path)
+                )
+            )
+        else:
+            paths_to_render = list(paths)
+
+        if "exclude" in self._options:
+            patterns = [
+                re.compile(pattern)
+                for pattern in _option_tokens(self._options["exclude"])
+            ]
+            paths_to_render = [
+                path
+                for path in paths_to_render
+                if not any(pattern.match(path) for pattern in patterns)
+            ]
+
+        allowed_methods = utils.HTTP_METHODS
+        if "methods" in self._options:
+            allowed_methods = allowed_methods.intersection(
+                method.lower() for method in _option_tokens(self._options["methods"])
+            )
+
+        for endpoint in paths_to_render:
+            path = paths[endpoint]
+            common_parameters = path.get("parameters", [])
+            methods = [method for method in path if method.lower() in allowed_methods]
             for method in _iterinorder(methods, self._http_methods_order):
-                operation = path[method]
+                operation = copy.deepcopy(path[method])
                 operation.setdefault("parameters", [])
                 operation_parameters_ids = set(
                     (parameter["name"], parameter["in"])
