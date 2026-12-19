@@ -215,6 +215,33 @@ def test_request_example_preference_is_effective(build, option, expected):
     assert expected in build({option: "text/plain application/json"})
 
 
+def test_programmatic_order_and_media_preferences(fakestate, oas_fragment):
+    renderer = renderers.HttpdomainRenderer(
+        fakestate,
+        {
+            "http-methods-order": "POST GET",
+            "request-parameters-order": "QUERY HEADER",
+            "example-preference": "application/json text/plain",
+            "request-example-preference": "text/plain application/json",
+            "response-example-preference": "text/plain application/json",
+        },
+    )
+    text = "\n".join(renderer.render_restructuredtext_markup(oas_fragment(_SPEC)))
+    assert text.index(".. http:post::") < text.index(".. http:get::")
+    assert text.index(":queryparam q:") < text.index(":reqheader X-Evidence-Token:")
+    assert "plain-request" in text
+    assert "plain-response" in text
+
+
+def test_programmatic_shared_example_preference(fakestate, oas_fragment):
+    renderer = renderers.HttpdomainRenderer(
+        fakestate, {"example-preference": "text/plain application/json"}
+    )
+    text = "\n".join(renderer.render_restructuredtext_markup(oas_fragment(_SPEC)))
+    assert "plain-request" in text
+    assert "plain-response" in text
+
+
 def test_request_example_preference_takes_precedence(build):
     """A request specific preference wins over the shared one."""
 

@@ -281,11 +281,10 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
         self._security = None
         self._security_schemes = {}
         self._http_methods_order = [
-            http_method.lower() for http_method in options.get("http-methods-order", [])
+            http_method.lower()
+            for http_method in _option_tokens(options.get("http-methods-order", []))
         ]
-        response_examples_for = options.get("response-examples-for")
-        if isinstance(response_examples_for, str):
-            response_examples_for = _split_option(response_examples_for)
+        response_examples_for = _option_tokens(options.get("response-examples-for"))
         if response_examples_for is not None:
             self._response_examples_for = {str(code) for code in response_examples_for}
         elif options.get("examples"):
@@ -293,16 +292,16 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
 
         self._request_parameters_order = [
             parameter_type.lower()
-            for parameter_type in options.get(
-                "request-parameters-order", self._request_parameters_order
+            for parameter_type in _option_tokens(
+                options.get("request-parameters-order", self._request_parameters_order)
             )
         ]
-        self._example_preference = options.get("example-preference")
-        self._request_example_preference = options.get(
-            "request-example-preference", self._example_preference
+        self._example_preference = _option_tokens(options.get("example-preference"))
+        self._request_example_preference = _option_tokens(
+            options.get("request-example-preference", self._example_preference)
         )
-        self._response_example_preference = options.get(
-            "response-example-preference", self._example_preference
+        self._response_example_preference = _option_tokens(
+            options.get("response-example-preference", self._example_preference)
         )
         self._render_examples = bool(options.get("examples", True))
         self._generate_example_from_schema = bool(
