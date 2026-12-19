@@ -588,3 +588,63 @@ def test_render_paths_filtering_methods(fakestate, oas_fragment):
            :statuscode 200:
               get response
         """)
+
+
+def test_render_paths_group(fakestate, oas_fragment):
+    """Group the selected operations by their first tag, in declared tag order."""
+
+    renderer = renderers.HttpdomainRenderer(
+        fakestate, {"group": True, "exclude": ["/internal"], "methods": ["get"]}
+    )
+    spec = oas_fragment("""
+        openapi: 3.0.3
+        info:
+          title: An example API
+          version: "1.0"
+        tags:
+          - name: pets
+          - name: users
+          - name: internal
+          - name: writes
+        paths:
+          /users:
+            get:
+              tags: [users]
+              responses: &ok {'200': {description: OK}}
+          /pets:
+            get:
+              tags: [pets, users]
+              responses: *ok
+            post:
+              tags: [writes]
+              responses: *ok
+          /internal:
+            get:
+              tags: [internal]
+              responses: *ok
+          /health:
+            get:
+              tags: [health]
+              responses: *ok
+          /untagged:
+            get:
+              responses: *ok
+        """)
+
+    markup = textify(renderer.render_restructuredtext_markup(spec))
+    assert [
+        line for line in markup.splitlines() if line and not line.startswith(" ")
+    ] == [
+        "pets",
+        "====",
+        ".. http:get:: /pets",
+        "users",
+        "=====",
+        ".. http:get:: /users",
+        "health",
+        "======",
+        ".. http:get:: /health",
+        "default",
+        "=======",
+        ".. http:get:: /untagged",
+    ]

@@ -113,6 +113,12 @@ def build(tmpdir, build_warnings):
     return build
 
 
+def test_group_flag_renders_section(tmpdir, build_warnings):
+    assert "unknown option" not in build_warnings({"group": True})
+    html = tmpdir.join("out", "index.html").read_text(encoding="utf-8")
+    assert 'id="default"' in html
+
+
 @pytest.mark.parametrize(["option", "value", "expected"], _WHITESPACE_DELIMITED_OPTIONS)
 def test_option_is_accepted(build, option, value, expected):
     """A whitespace delimited option is not rejected as an unknown one."""

@@ -176,6 +176,14 @@ The following options are boolean flags. Pass a flag without a value to enable i
   :Type: Flag.
   :Default: Enabled.
 
+``group``
+
+  Group selected operations into sections by their first tag. Use the order of
+  tags declared in the OpenAPI document, followed by any other tags in the
+  order they are encountered. Untagged operations appear under ``default``.
+
+  :Type: Flag.
+
 ``info``
 
   Render the OpenAPI document title and description before the operations.

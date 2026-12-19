@@ -242,6 +242,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
         "include": _split_option,
         "exclude": _split_option,
         "methods": _split_option,
+        "group": directives.flag,
     }
 
     def __init__(self, state, options):
@@ -311,7 +312,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             spec = lib2to3.convert(spec)
         if "info" in self._options:
             yield from self.render_info(spec.get("info", {}))
-        yield from self.render_paths(spec.get("paths", {}))
+        yield from self.render_paths(spec.get("paths", {}), tags=spec.get("tags") or ())
 
     def render_info(self, info):
         if title := info.get("title"):
@@ -321,9 +322,36 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             yield from self._convert_markup(description).strip().splitlines()
             yield ""
 
-    def render_paths(self, paths):
+    def render_paths(self, paths, *, tags=()):
         """Render OAS paths item."""
 
+        operations = self._iter_operations(paths)
+        # Docutils stores a valueless flag as None.
+        if self._options.get("group", False) is False:
+            yield from self._render_operations(operations)
+            return
+
+        groups = {tag["name"]: [] for tag in tags}
+        for endpoint, method, operation in operations:
+            operation_tags = operation.get("tags") or ()
+            tag = operation_tags[0] if operation_tags else None
+            groups.setdefault(tag, []).append((endpoint, method, operation))
+
+        for tag, group in groups.items():
+            if not group:
+                continue
+            title = " ".join((tag or "").split()) or "default"
+            yield title
+            yield "=" * len(title)
+            yield ""
+            yield from self._render_operations(group)
+
+    def _render_operations(self, operations):
+        for endpoint, method, operation in operations:
+            yield from self.render_operation(endpoint, method, operation)
+            yield ""
+
+    def _iter_operations(self, paths):
         if "paths" in self._options:
             expected_paths = set(_option_tokens(self._options["paths"]))
             if missing_paths := expected_paths.difference(paths):
@@ -383,8 +411,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
                     not in operation_parameters_ids
                 ] + operation["parameters"]
 
-                yield from self.render_operation(endpoint, method, operation)
-                yield ""
+                yield endpoint, method, operation
 
     def render_operation(self, endpoint, method, operation):
         """Render OAS operation item."""
