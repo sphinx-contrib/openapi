@@ -186,6 +186,8 @@ The following options are boolean flags. Pass a flag without a value to enable i
   take precedence. An empty ``examples`` array supplies no example.
   For JSON media types, inline string examples are JSON-quoted when the
   schema declares a string type. External payloads remain verbatim.
+  Object examples for ``application/x-www-form-urlencoded`` are URL-encoded,
+  with array values rendered as repeated fields.
 
   :Type: Flag.
   :Default: Supplied examples are rendered for requests and selected responses, but examples are not generated from schemas.

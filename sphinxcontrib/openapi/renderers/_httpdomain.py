@@ -7,6 +7,7 @@ import functools
 import http.client
 import json
 import re
+from urllib.parse import urlencode
 
 import deepmerge
 import docutils.parsers.rst.directives as directives
@@ -72,10 +73,19 @@ def _iterinorder(iterable, order_by, key=lambda x: x, case_sensitive=False):
 
 
 def _format_example(content_type, value, *, literal=False):
+    mimetype = content_type.split(";", 1)[0].strip().lower()
+    if mimetype == "application/x-www-form-urlencoded" and isinstance(value, dict):
+        # Use the default form representation: repeat the key for array items.
+        return urlencode(
+            [
+                (name, item if isinstance(item, str) else json.dumps(item))
+                for name, field in value.items()
+                for item in (field if isinstance(field, list) else [field])
+            ]
+        )
     if isinstance(value, str):
         # Explicit legacy strings may be preformatted payloads. Generated
         # values and schema examples arrays instead supply literal values.
-        mimetype = content_type.split(";", 1)[0].strip().lower()
         if not _is_json_mimetype(mimetype) or (value and not literal):
             return value
     return json.dumps(value, indent=2)
@@ -111,8 +121,9 @@ def _iterexamples(media_types, example_preference, examples_from_schemas):
                 yield content_type, response.text
                 break
             if "value" in example:
-                yield content_type, _format_example(
-                    content_type, example["value"], literal=literal
+                yield (
+                    content_type,
+                    _format_example(content_type, example["value"], literal=literal),
                 )
                 break
         else:

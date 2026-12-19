@@ -30,6 +30,28 @@ def test_render_request_body_declared_string_example(testrenderer, source):
     assert json.loads(markup.split("Content-Type: application/json\n\n")[1]) == "."
 
 
+def test_render_request_body_form_example(fakestate, oas_fragment):
+    renderer = renderers.HttpdomainRenderer(
+        fakestate, {"generate-examples-from-schemas": True}
+    )
+    request_body = oas_fragment("""
+        content:
+          application/x-www-form-urlencoded; charset=UTF-8:
+            schema:
+              type: object
+              properties:
+                term: {type: string, example: "a b&c"}
+                enabled: {type: boolean, example: false}
+                tags:
+                  type: array
+                  items: {type: integer, example: 0}
+        """)
+    markup = textify(
+        renderer.render_request_body_example(request_body, "/resources", "POST")
+    )
+    assert markup.endswith("   term=a+b%26c&enabled=false&tags=0&tags=0")
+
+
 @pytest.mark.parametrize("value", [0, False, None, "", [], {}])
 @pytest.mark.parametrize("source", ["media", "schema"])
 def test_render_request_body_falsey_example(fakestate, value, source):
