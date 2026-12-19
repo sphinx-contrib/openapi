@@ -163,6 +163,8 @@ The following options are boolean flags. Pass a flag without a value to enable i
 
   Controls rendering of request and response examples. If enabled, examples are generated from schemas when not supplied in the spec, and examples are rendered for all response codes unless ``response-examples-for`` is set.
   If disabled, neither supplied nor generated examples are rendered.
+  Explicit values such as ``false``, ``null``, and empty strings or collections
+  are used as supplied rather than replaced with generated examples.
 
   :Type: Flag.
   :Default: Supplied examples are rendered for requests and selected responses, but examples are not generated from schemas.
