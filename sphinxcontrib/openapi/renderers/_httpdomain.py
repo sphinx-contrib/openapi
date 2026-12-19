@@ -86,6 +86,11 @@ def _iterexamples(media_types, example_preference, examples_from_schemas):
 
     for content_type in _iterinorder(media_types, example_preference):
         media_type = media_types[content_type]
+        schema = media_type.get("schema")
+        schema_type = schema.get("type") if isinstance(schema, dict) else None
+        literal = schema_type == "string" or (
+            isinstance(schema_type, list) and "string" in schema_type
+        )
 
         # Media-level examples take precedence over schema examples.
         for example in (media_type.get("examples") or {}).values():
@@ -106,13 +111,13 @@ def _iterexamples(media_types, example_preference, examples_from_schemas):
                 yield content_type, response.text
                 break
             if "value" in example:
-                yield content_type, _format_example(content_type, example["value"])
+                yield content_type, _format_example(
+                    content_type, example["value"], literal=literal
+                )
                 break
         else:
             # No named example supplied a value. A falsey value still counts
             # as supplied, so test for keys rather than truthiness.
-            schema = media_type.get("schema")
-            literal = False
             if "example" in media_type:
                 value = media_type["example"]
             elif isinstance(schema, dict) and "example" in schema:

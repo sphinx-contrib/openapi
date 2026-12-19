@@ -13,6 +13,23 @@ def textify(generator):
     return "\n".join(generator)
 
 
+@pytest.mark.parametrize("source", ["example", "examples", "schema/example"])
+def test_render_request_body_declared_string_example(testrenderer, source):
+    media = {"schema": {"type": ["string", "null"]}}
+    if source == "examples":
+        media["examples"] = {"first": {"value": "."}}
+    elif source == "example":
+        media["example"] = "."
+    else:
+        media["schema"]["example"] = "."
+    markup = textify(
+        testrenderer.render_request_body_example(
+            {"content": {"application/json": media}}, "/resources", "POST"
+        )
+    )
+    assert json.loads(markup.split("Content-Type: application/json\n\n")[1]) == "."
+
+
 @pytest.mark.parametrize("value", [0, False, None, "", [], {}])
 @pytest.mark.parametrize("source", ["media", "schema"])
 def test_render_request_body_falsey_example(fakestate, value, source):
