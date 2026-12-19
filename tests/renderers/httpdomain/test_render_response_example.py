@@ -1,5 +1,6 @@
 """OpenAPI spec renderer: render_response_example."""
 
+import json
 import sys
 import textwrap
 
@@ -16,6 +17,59 @@ else:
 
 def textify(generator):
     return "\n".join(generator)
+
+
+@pytest.mark.parametrize("value", [0, False, None, "", [], {}])
+def test_render_response_falsey_named_example(testrenderer, value):
+    media = {
+        "examples": {
+            "annotation": {"summary": "No value here"},
+            "first": {"value": value},
+            "second": {"value": "fallback"},
+        },
+        "schema": {"example": "schema fallback"},
+    }
+    markup = textify(
+        testrenderer.render_response_example({"application/json": media}, "200")
+    )
+    _, body = markup.split("Content-Type: application/json\n\n", 1)
+    assert textwrap.dedent(body) == json.dumps(value)
+
+
+def test_render_response_annotation_only_examples(testrenderer):
+    media = {
+        "examples": {"annotation": {"summary": "No value here"}},
+        "schema": {"example": None},
+    }
+    markup = textify(
+        testrenderer.render_response_example({"application/json": media}, "200")
+    )
+    assert markup.endswith("   null")
+
+
+@pytest.mark.parametrize(
+    "content_type, expected_body",
+    [("text/plain", ""), ("Application/Problem+JSON; charset=utf-8", '   ""')],
+)
+def test_render_response_empty_example(testrenderer, content_type, expected_body):
+    markup = textify(
+        testrenderer.render_response_example({content_type: {"example": ""}}, "200")
+    )
+    assert markup.endswith(
+        f"   Content-Type: {content_type}\n"
+        + (f"\n{expected_body}" if expected_body else "")
+    )
+
+
+@responses.activate
+def test_render_response_external_empty_payload(testrenderer):
+    url = "https://example.com/empty.json"
+    responses.add(responses.GET, url, body="", content_type="application/json")
+    example = {"externalValue": url}
+    content = {"application/json": {"examples": {"external": example}}}
+    markup = textify(testrenderer.render_response_example(content, "200"))
+    assert markup.endswith("   Content-Type: application/json\n")
+    assert example == {"externalValue": url}
 
 
 @pytest.mark.parametrize(

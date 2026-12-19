@@ -71,61 +71,57 @@ def _iterinorder(iterable, order_by, key=lambda x: x, case_sensitive=False):
     )
 
 
+def _format_example(content_type, value):
+    if isinstance(value, str):
+        # Nonempty strings may be preformatted payloads. An empty JSON
+        # string, however, must be quoted to represent a value.
+        mimetype = content_type.split(";", 1)[0].strip().lower()
+        if value or not _is_json_mimetype(mimetype):
+            return value
+    return json.dumps(value, indent=2)
+
+
 def _iterexamples(media_types, example_preference, examples_from_schemas):
-    """Iterate over examples and return them according to the caller preference."""
+    """Yield formatted example bodies in media type preference order."""
 
     for content_type in _iterinorder(media_types, example_preference):
         media_type = media_types[content_type]
 
-        # Look for a example in a bunch of possible places. According to
-        # OpenAPI v3 spec, `examples` and `example` keys are mutually
-        # exclusive, so there's no much difference between their
-        # inspection order, while both must take precedence over a
-        # schema example.
-        if media_type.get("examples", {}):
-            for example in media_type["examples"].values():
-                if "externalValue" in example:
-                    if not example["externalValue"].startswith(("http://", "https://")):
-                        logger.warning(
-                            "Not supported protocol in 'externalValue': %s",
-                            example["externalValue"],
-                        )
-                        continue
+        # Media-level examples take precedence over schema examples.
+        for example in (media_type.get("examples") or {}).values():
+            if "externalValue" in example:
+                url = example["externalValue"]
+                if not url.startswith(("http://", "https://")):
+                    logger.warning("Not supported protocol in 'externalValue': %s", url)
+                    continue
 
-                    try:
-                        response = requests.get(example["externalValue"])
-                        response.raise_for_status()
+                try:
+                    response = requests.get(url)
+                    response.raise_for_status()
+                except Exception:
+                    logger.error("Cannot retrieve example from: '%s'", url)
+                    continue
 
-                        example["value"] = response.text
-                        example.pop("externalValue")
-                    except Exception:
-                        logger.error(
-                            "Cannot retrieve example from: '%s'",
-                            example["externalValue"],
-                        )
-                        continue
+                # Fetched payloads are already serialized, even when empty.
+                yield content_type, response.text
                 break
-            else:
-                # If the loop over examples has not been interrupted, we
-                # probably didn't find an example to render. In that case,
-                # let's try and go next media type.
-                continue
-        elif media_type.get("example"):
-            # Save example from "example" in "examples" compatible format. This
-            # allows to treat all returned examples the same way.
-            example = {"value": media_type["example"]}
-        elif media_type.get("schema", {}).get("example"):
-            # Save example from "schema" in "examples" compatible format. This
-            # allows to treat all returned examples the same way.
-            example = {"value": media_type["schema"]["example"]}
-        elif "schema" in media_type and examples_from_schemas:
-            # Convert schema to example
-            example = {"value": example_from_schema(media_type["schema"])}
-            pass
+            if "value" in example:
+                yield content_type, _format_example(content_type, example["value"])
+                break
         else:
-            continue
+            # No named example supplied a value. A falsey value still counts
+            # as supplied, so test for keys rather than truthiness.
+            schema = media_type.get("schema")
+            if "example" in media_type:
+                value = media_type["example"]
+            elif isinstance(schema, dict) and "example" in schema:
+                value = schema["example"]
+            elif "schema" in media_type and examples_from_schemas:
+                value = example_from_schema(schema)
+            else:
+                continue
 
-        yield content_type, example
+            yield content_type, _format_example(content_type, value)
 
 
 def _get_markers_from_object(oas_object, schema):
@@ -596,12 +592,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             (None, None),
         )
 
-        if content_type and example:
-            example = example["value"]
-
-            if not isinstance(example, str):
-                example = json.dumps(example, indent=2)
-
+        if content_type is not None:
             yield ".. sourcecode:: http"
             yield ""
             yield f"   {method.upper()} {endpoint} HTTP/1.1"
@@ -736,12 +727,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             (None, None),
         )
 
-        if content_type and example:
-            example = example["value"]
-
-            if not isinstance(example, str):
-                example = json.dumps(example, indent=2)
-
+        if content_type is not None:
             # According to OpenAPI v3 spec, status code may be a special value
             # - "default". It's not quite clear what to render in this case.
             # One possible option is to avoid rendering status code at all.

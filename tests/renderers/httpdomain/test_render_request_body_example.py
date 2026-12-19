@@ -1,5 +1,6 @@
 """OpenAPI spec renderer: render_request_body_example."""
 
+import json
 import textwrap
 
 import pytest
@@ -10,6 +11,28 @@ from sphinxcontrib.openapi import renderers
 
 def textify(generator):
     return "\n".join(generator)
+
+
+@pytest.mark.parametrize("value", [0, False, None, "", [], {}])
+@pytest.mark.parametrize("source", ["media", "schema"])
+def test_render_request_body_falsey_example(fakestate, value, source):
+    renderer = renderers.HttpdomainRenderer(
+        fakestate, {"generate-examples-from-schemas": True}
+    )
+    media = {"schema": {"type": "string"}}
+    if source == "media":
+        media["example"] = value
+        media["schema"]["example"] = "fallback"
+    else:
+        media["schema"]["example"] = value
+
+    markup = textify(
+        renderer.render_request_body_example(
+            {"content": {"application/json": media}}, "/resources", "POST"
+        )
+    )
+    _, body = markup.split("Content-Type: application/json\n\n", 1)
+    assert textwrap.dedent(body) == json.dumps(value)
 
 
 @pytest.mark.parametrize(
