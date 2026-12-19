@@ -1,6 +1,8 @@
+import copy
+
 import pytest
 
-from sphinxcontrib.openapi.schema_utils import example_from_schema
+from sphinxcontrib.openapi.schema_utils import NoExampleError, example_from_schema
 
 
 @pytest.mark.parametrize(
@@ -450,6 +452,94 @@ def test_composed_array_item_example(combining_keyword, first_schema, explicit_e
         },
     }
     assert example_from_schema(schema) == [explicit_example, explicit_example]
+
+
+@pytest.mark.parametrize(
+    "schema, expected",
+    [
+        (True, 1),
+        ({"type": "null"}, None),
+        ({"type": ["null", "string"], "minLength": 8}, "stringst"),
+        ({"type": ["null", "string"], "examples": [None]}, None),
+        ({"type": ["string", "null"], "minLength": 2, "maxLength": 1}, None),
+        (
+            {"type": ["object", "null"], "properties": {"name": {"type": "string"}}},
+            {"name": "string"},
+        ),
+        ({"type": ["array", "null"], "items": False, "minItems": 1}, None),
+        ({"oneOf": [False, {"type": "string"}]}, "string"),
+        ({"anyOf": [False, True]}, 1),
+        ({"allOf": [True, {"type": "string"}]}, "string"),
+        (
+            {"type": "object", "properties": {"any": True, "forbidden": False}},
+            {"any": 1},
+        ),
+        ({"type": "array"}, ["string", 1]),
+        ({"type": "array", "items": True}, ["string", 1]),
+        ({"type": "array", "items": False}, []),
+        ({"type": "array", "items": False, "maxItems": 0}, []),
+        ({"type": "array", "prefixItems": [False]}, []),
+        (
+            {
+                "type": "array",
+                "prefixItems": [{"type": "integer"}, {"type": "string"}],
+                "items": False,
+                "maxItems": 1,
+            },
+            [1],
+        ),
+        (
+            {
+                "type": "array",
+                "prefixItems": [{"type": "integer"}],
+                "items": False,
+                "minItems": 1,
+            },
+            [1],
+        ),
+        (
+            {
+                "type": "array",
+                "prefixItems": [{"type": "integer"}],
+                "items": {"type": "boolean"},
+                "minItems": 3,
+            },
+            [1, True, True],
+        ),
+    ],
+)
+def test_openapi31_example(schema, expected):
+    original_schema = copy.deepcopy(schema)
+    assert example_from_schema(schema) == expected
+    assert schema == original_schema
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        False,
+        {"oneOf": [False]},
+        {"anyOf": [False]},
+        {"allOf": [False, {"type": "string"}]},
+        {
+            "type": "object",
+            "required": ["forbidden"],
+            "properties": {"forbidden": False},
+        },
+        {"type": "array", "items": False, "minItems": 1},
+        {"type": "array", "prefixItems": [False], "minItems": 1},
+        {
+            "type": "array",
+            "prefixItems": [{"type": "integer"}],
+            "items": False,
+            "minItems": 2,
+        },
+        {"type": "array", "minItems": 2, "maxItems": 1},
+    ],
+)
+def test_openapi31_no_example(schema):
+    with pytest.raises(NoExampleError):
+        example_from_schema(schema)
 
 
 @pytest.mark.parametrize("combining_keyword", ["oneOf", "anyOf"])

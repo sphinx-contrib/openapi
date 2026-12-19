@@ -584,6 +584,49 @@ def test_oas3_request_body(testrenderer, oas_fragment):
         """)
 
 
+def test_openapi31_skip_impossible_examples(fakestate, oas_fragment):
+    spec = oas_fragment("""
+        openapi: 3.1.0
+        info:
+          title: Example generation
+          version: "1.0"
+        paths:
+          /resources:
+            post:
+              requestBody:
+                content: &content
+                  application/json:
+                    schema: false
+                  application/problem+json:
+                    schema:
+                      type: [array, 'null']
+                      prefixItems:
+                        - type: boolean
+                        - type: 'null'
+                      items: false
+              responses:
+                '200':
+                  description: Generated content.
+                  content: *content
+                '201':
+                  description: No example, but still described.
+                  content:
+                    application/json:
+                      schema: false
+        """)
+    renderer = renderers.HttpdomainRenderer(
+        fakestate, {"generate-examples-from-schemas": True}
+    )
+
+    markup = textify(renderer.render_restructuredtext_markup(spec))
+    assert "POST /resources HTTP/1.1" in markup
+    assert "HTTP/1.1 200 OK" in markup
+    assert markup.count(".. sourcecode:: http") == 2
+    assert markup.count("Content-Type: application/problem+json") == 2
+    assert markup.count("true,") == 2
+    assert "No example, but still described." in markup
+
+
 def test_openapi31_nullable_body_descriptions(testrenderer, oas_fragment):
     spec = oas_fragment("""
         openapi: 3.1.0
