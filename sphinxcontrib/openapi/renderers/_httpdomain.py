@@ -278,14 +278,10 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
         for endpoint, path in paths.items():
             common_parameters = path.pop("parameters", [])
 
-            # OpenAPI's path description may contain objects of different
-            # types. Since we're interested in rendering only objects of
-            # operation type, let's remove irrelevant one from the definition
-            # in order to simplify further code.
-            for key in {"summary", "description", "servers"}:
-                path.pop(key, None)
-
-            for method in _iterinorder(path, self._http_methods_order):
+            methods = [
+                method for method in path if method.lower() in utils.HTTP_METHODS
+            ]
+            for method in _iterinorder(methods, self._http_methods_order):
                 operation = path[method]
                 operation.setdefault("parameters", [])
                 operation_parameters_ids = set(
