@@ -373,7 +373,8 @@ def _httpresource(
 
     # print response status codes
     for status, response in responses.items():
-        yield "{indent}:status {status}:".format(**locals())
+        field = "response" if utils.is_special_response_code(status) else "status"
+        yield f"{indent}:{field} {status}:"
         for line in convert(response.get("description", "")).splitlines():
             yield "{indent}{indent}{line}".format(**locals())
 

@@ -11,6 +11,7 @@ Common functionality shared across the various renderers.
 import collections.abc
 import json
 import os.path
+import re
 from contextlib import closing
 from copy import deepcopy
 from functools import lru_cache
@@ -140,6 +141,11 @@ def normalize_spec(spec, **options):
                 for parameter in parameters
                 if (parameter["name"], parameter["in"]) not in operation_parameters_ids
             )
+
+
+def is_special_response_code(status):
+    """Return whether an OpenAPI response key is a range or fallback."""
+    return status == "default" or re.fullmatch(r"[1-5]XX", str(status)) is not None
 
 
 def get_text_converter(options):

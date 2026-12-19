@@ -660,7 +660,13 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
     def render_response(self, status_code, response):
         """Render OAS operation's response."""
 
-        yield f":statuscode {status_code}:"
+        status_code = str(status_code)
+        # httpdomain's statuscode field requires a numeric HTTP status role.
+        # OpenAPI's fallback and range keys are not individual status codes.
+        field = (
+            "response" if utils.is_special_response_code(status_code) else "statuscode"
+        )
+        yield f":{field} {status_code}:"
         yield from indented(
             self._convert_markup(response["description"]).strip().splitlines()
         )
