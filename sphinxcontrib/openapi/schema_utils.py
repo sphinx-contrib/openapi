@@ -53,6 +53,10 @@ def example_from_schema(schema):
     if "example" in schema:
         return schema["example"]
 
+    elif examples := schema.get("examples"):
+        # JSON Schema examples are literal values, not named Example Objects.
+        return examples[0]
+
     elif "oneOf" in schema:
         return example_from_schema(schema["oneOf"][0])
 
@@ -80,13 +84,14 @@ def example_from_schema(schema):
 
             # A subschema that carries annotations only, a lone 'description'
             # being the common case, has no example to contribute either.
-            if not _EXAMPLE_KEYWORDS & sub_schema.keys():
+            has_examples = bool(sub_schema.get("examples"))
+            if not has_examples and not _EXAMPLE_KEYWORDS & sub_schema.keys():
                 continue
 
             sub_example = example_from_schema(sub_schema)
 
             if not isinstance(sub_example, dict):
-                is_explicit = "example" in sub_schema
+                is_explicit = "example" in sub_schema or has_examples
                 if non_object_example is _NO_EXAMPLE or (
                     is_explicit and not non_object_example_is_explicit
                 ):

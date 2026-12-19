@@ -165,6 +165,9 @@ The following options are boolean flags. Pass a flag without a value to enable i
   If disabled, neither supplied nor generated examples are rendered.
   Explicit values such as ``false``, ``null``, and empty strings or collections
   are used as supplied rather than replaced with generated examples.
+  For OpenAPI 3.1 schema ``examples`` arrays, the first entry is used as a
+  literal value. Media-type examples and the schema's singular ``example``
+  take precedence. An empty ``examples`` array supplies no example.
 
   :Type: Flag.
   :Default: Supplied examples are rendered for requests and selected responses, but examples are not generated from schemas.

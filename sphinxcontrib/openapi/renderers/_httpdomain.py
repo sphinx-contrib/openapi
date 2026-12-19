@@ -71,12 +71,12 @@ def _iterinorder(iterable, order_by, key=lambda x: x, case_sensitive=False):
     )
 
 
-def _format_example(content_type, value):
+def _format_example(content_type, value, *, literal=False):
     if isinstance(value, str):
-        # Nonempty strings may be preformatted payloads. An empty JSON
-        # string, however, must be quoted to represent a value.
+        # Explicit legacy strings may be preformatted payloads. Generated
+        # values and schema examples arrays instead supply literal values.
         mimetype = content_type.split(";", 1)[0].strip().lower()
-        if value or not _is_json_mimetype(mimetype):
+        if not _is_json_mimetype(mimetype) or (value and not literal):
             return value
     return json.dumps(value, indent=2)
 
@@ -112,16 +112,21 @@ def _iterexamples(media_types, example_preference, examples_from_schemas):
             # No named example supplied a value. A falsey value still counts
             # as supplied, so test for keys rather than truthiness.
             schema = media_type.get("schema")
+            literal = False
             if "example" in media_type:
                 value = media_type["example"]
             elif isinstance(schema, dict) and "example" in schema:
                 value = schema["example"]
-            elif "schema" in media_type and examples_from_schemas:
+            elif "schema" in media_type and (
+                examples_from_schemas
+                or (isinstance(schema, dict) and schema.get("examples"))
+            ):
                 value = example_from_schema(schema)
+                literal = True
             else:
                 continue
 
-            yield content_type, _format_example(content_type, value)
+            yield content_type, _format_example(content_type, value, literal=literal)
 
 
 def _get_markers_from_object(oas_object, schema):

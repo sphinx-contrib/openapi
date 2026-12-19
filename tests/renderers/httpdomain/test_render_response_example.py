@@ -36,6 +36,37 @@ def test_render_response_falsey_named_example(testrenderer, value):
     assert textwrap.dedent(body) == json.dumps(value)
 
 
+@pytest.mark.parametrize(
+    "media, expected",
+    [
+        ({"schema": {"examples": ["hello"]}}, '"hello"'),
+        ({"schema": {"example": "legacy", "examples": ["hello"]}}, "legacy"),
+        ({"example": False, "schema": {"examples": ["hello"]}}, "false"),
+    ],
+)
+def test_render_response_schema_examples(testrenderer, media, expected):
+    markup = textify(
+        testrenderer.render_response_example({"application/json": media}, "200")
+    )
+    _, body = markup.split("Content-Type: application/json\n\n", 1)
+    assert textwrap.dedent(body) == expected
+
+
+@pytest.mark.parametrize("generate", [False, True])
+def test_render_response_empty_schema_examples(fakestate, generate):
+    renderer = renderers.HttpdomainRenderer(
+        fakestate, {"generate-examples-from-schemas": generate}
+    )
+    media = {"schema": {"type": "string", "examples": []}}
+    markup = textify(
+        renderer.render_response_example({"application/json": media}, "200")
+    )
+    if generate:
+        assert markup.endswith('   "string"')
+    else:
+        assert not markup
+
+
 def test_render_response_annotation_only_examples(testrenderer):
     media = {
         "examples": {"annotation": {"summary": "No value here"}},

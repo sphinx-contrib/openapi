@@ -35,6 +35,19 @@ def test_render_request_body_falsey_example(fakestate, value, source):
     assert textwrap.dedent(body) == json.dumps(value)
 
 
+@pytest.mark.parametrize("value", ["hello", '{"value": false}', {"value": False}, None])
+def test_render_request_body_schema_examples(testrenderer, value):
+    markup = textify(
+        testrenderer.render_request_body_example(
+            {"content": {"application/json": {"schema": {"examples": [value, 42]}}}},
+            "/resources",
+            "POST",
+        )
+    )
+    _, body = markup.split("Content-Type: application/json\n\n", 1)
+    assert textwrap.dedent(body) == json.dumps(value, indent=2)
+
+
 @pytest.mark.parametrize(
     ["content"],
     [
