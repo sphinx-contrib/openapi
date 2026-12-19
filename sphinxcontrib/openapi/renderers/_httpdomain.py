@@ -331,6 +331,21 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
         if "info" in self._options:
             yield from self.render_info(spec.get("info", {}))
         yield from self.render_paths(spec.get("paths", {}), tags=spec.get("tags") or ())
+        for name, path in spec.get("webhooks", {}).items():
+            yield ""
+            yield f".. admonition:: Webhook: {name}"
+            yield ""
+            yield "   The API provider sends this request to the webhook receiver URL."
+            yield "   The webhook name is not an API path;"
+            yield "   ``{webhook_url}`` is a placeholder."
+            yield ""
+            for endpoint, method, operation in self._iter_path_operations(
+                "{webhook_url}", path, utils.HTTP_METHODS
+            ):
+                yield from indented(
+                    self.render_operation(endpoint, method, operation, outbound=True)
+                )
+                yield ""
 
     def render_info(self, info):
         if title := info.get("title"):
@@ -412,29 +427,34 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             )
 
         for endpoint in paths_to_render:
-            path = paths[endpoint]
-            common_parameters = path.get("parameters", [])
-            methods = [method for method in path if method.lower() in allowed_methods]
-            for method in _iterinorder(methods, self._http_methods_order):
-                operation = copy.deepcopy(path[method])
-                operation.setdefault("parameters", [])
-                operation_parameters_ids = set(
-                    (parameter["name"], parameter["in"])
-                    for parameter in operation["parameters"]
-                )
-                operation["parameters"] = [
-                    parameter
-                    for parameter in common_parameters
-                    if (parameter["name"], parameter["in"])
-                    not in operation_parameters_ids
-                ] + operation["parameters"]
+            yield from self._iter_path_operations(
+                endpoint, paths[endpoint], allowed_methods
+            )
 
-                yield endpoint, method, operation
+    def _iter_path_operations(self, endpoint, path, allowed_methods):
+        """Yield operations with their own Path Item parameter inheritance."""
+        common_parameters = path.get("parameters", [])
+        methods = [
+            method
+            for method in path
+            if isinstance(method, str) and method.lower() in allowed_methods
+        ]
+        for method in _iterinorder(methods, self._http_methods_order):
+            operation = copy.deepcopy(path[method])
+            parameters = operation.get("parameters", [])
+            parameter_ids = {(p["name"], p["in"]) for p in parameters}
+            operation["parameters"] = [
+                p
+                for p in common_parameters
+                if (p["name"], p["in"]) not in parameter_ids
+            ] + parameters
+            yield endpoint, method, operation
 
-    def render_operation(self, endpoint, method, operation):
+    def render_operation(self, endpoint, method, operation, *, outbound=False):
         """Render OAS operation item."""
 
-        yield f".. http:{method}:: {endpoint}"
+        directive_method = f"openapi-{method}" if outbound else method
+        yield f".. http:{directive_method}:: {endpoint}"
 
         if operation.get("deprecated"):
             yield "   :deprecated:"
@@ -461,6 +481,27 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
                 self.render_request_body(operation["requestBody"], endpoint, method)
             )
         yield from indented(self.render_responses(operation["responses"]))
+        for name, callback in operation.get("callbacks", {}).items():
+            yield ""
+            yield f"   .. admonition:: Callback: {name}"
+            yield ""
+            yield "      The API provider sends this request to the callback URL."
+            yield ""
+            for expression, path in callback.items():
+                if not isinstance(expression, str) or expression.startswith("x-"):
+                    continue
+                for (
+                    endpoint,
+                    callback_method,
+                    callback_operation,
+                ) in self._iter_path_operations(expression, path, utils.HTTP_METHODS):
+                    yield from indented(
+                        self.render_operation(
+                            endpoint, callback_method, callback_operation, outbound=True
+                        ),
+                        6,
+                    )
+                    yield ""
 
     def render_security(self, requirements):
         if requirements is None:
