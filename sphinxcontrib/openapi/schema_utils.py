@@ -125,10 +125,9 @@ def example_from_schema(schema):
         if items == {}:
             # Any-type arrays
             example_items.extend(_DEFAULT_EXAMPLES.values())
-        elif isinstance(items, dict) and "oneOf" in items:
-            # Mixed-type arrays
-            example_items.append(_DEFAULT_EXAMPLES[sorted(items["oneOf"])[0]])
         else:
+            # Treat the whole item schema like any other schema, preserving
+            # explicit examples before considering oneOf/anyOf subschemas.
             example_items.append(example_from_schema(items))
 
         # Generate array containing example_items and satisfying min_length and

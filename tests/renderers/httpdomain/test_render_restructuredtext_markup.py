@@ -2,6 +2,8 @@
 
 import textwrap
 
+import pytest
+
 from sphinxcontrib.openapi import renderers
 
 
@@ -430,6 +432,47 @@ def test_oas3_generate_examples_from_schema(fakestate, oas_fragment):
                    1
                  ]
         """)
+
+
+@pytest.mark.parametrize("version", ["3.0.3", "3.1.0"])
+@pytest.mark.parametrize("combining_keyword", ["oneOf", "anyOf"])
+def test_oas3_generate_array_item_examples(
+    fakestate, oas_fragment, version, combining_keyword
+):
+    """Generated request and response arrays preserve explicit item examples."""
+
+    spec = oas_fragment(f"""
+        openapi: {version}
+        info:
+          title: An example spec
+          version: "1.0"
+        paths:
+          /resources:
+            post:
+              requestBody:
+                content: &content
+                  application/json:
+                    schema:
+                      type: array
+                      items:
+                        example: 42
+                        {combining_keyword}:
+                          - type: integer
+                          - type: string
+              responses:
+                '200':
+                  description: A response.
+                  content: *content
+        """)
+    renderer = renderers.HttpdomainRenderer(
+        fakestate, {"generate-examples-from-schemas": True}
+    )
+    markup = textify(renderer.render_restructuredtext_markup(spec))
+    assert "POST /resources HTTP/1.1" in markup
+    assert "HTTP/1.1 200 OK" in markup
+    assert [
+        line.strip() for line in markup.splitlines() if line.strip() in {"42,", "42"}
+    ] == ["42,", "42", "42,", "42"]
 
 
 def test_oas3_generate_examples_from_schema_with_composed_property(
