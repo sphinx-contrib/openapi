@@ -504,11 +504,16 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
                 self.render_security(operation.get("security", self._security))
             )
 
-        yield from indented(self.render_parameters(operation.get("parameters", [])))
+        parameters = operation.get("parameters", [])
+        yield from indented(self.render_parameters(parameters))
         if "requestBody" in operation:
-            yield from indented(
-                self.render_request_body(operation["requestBody"], endpoint, method)
-            )
+            body = self.render_request_body(operation["requestBody"], endpoint, method)
+            first = next(body)
+            # Keep body fields in the parameter field list, but separate blocks.
+            if parameters and first and not first.startswith(":"):
+                yield ""
+            yield from indented((first,))
+            yield from indented(body)
         yield from indented(self.render_responses(operation.get("responses", {})))
         for name, callback in operation.get("callbacks", {}).items():
             yield ""

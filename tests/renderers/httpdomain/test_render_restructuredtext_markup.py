@@ -644,6 +644,23 @@ def test_openapi31_operation_without_responses(testrenderer, oas_fragment):
     assert ":statuscode" not in markup
 
 
+def test_request_example_separated_from_parameters(testrenderer, oas_fragment):
+    operation = oas_fragment("""
+        parameters:
+          - name: q
+            in: query
+            schema: {type: string}
+        requestBody:
+          content:
+            application/json:
+              example: {name: Ada}
+        responses:
+          '200': {description: OK}
+        """)
+    markup = textify(testrenderer.render_operation("/resources", "post", operation))
+    assert ":queryparamtype q: string\n\n   .. sourcecode:: http" in markup
+
+
 def test_openapi31_nullable_body_descriptions(testrenderer, oas_fragment):
     spec = oas_fragment("""
         openapi: 3.1.0
