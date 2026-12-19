@@ -11,6 +11,88 @@ def textify(generator):
     return "\n".join(generator)
 
 
+@pytest.mark.parametrize("req_or_res", ["req", "res"])
+@pytest.mark.parametrize(
+    "schema",
+    [
+        True,
+        False,
+        {"type": "array"},
+        {"type": "array", "items": True},
+        {"type": "array", "items": False},
+        {"type": ["string", "null"]},
+        {"allOf": [False, {"type": "object"}]},
+    ],
+)
+def test_openapi31_schema_without_fields(testrenderer, schema, req_or_res):
+    assert (
+        textify(testrenderer.render_json_schema_description(schema, req_or_res)) == ""
+    )
+
+
+@pytest.mark.parametrize("req_or_res", ["req", "res"])
+@pytest.mark.parametrize(
+    "keyword, boolean", [("oneOf", False), ("anyOf", False), ("allOf", True)]
+)
+def test_openapi31_boolean_composition(testrenderer, req_or_res, keyword, boolean):
+    schema = {
+        keyword: [
+            boolean,
+            {
+                "type": "object",
+                "properties": {"name": {"type": "string"}, "any": True, "never": False},
+            },
+        ]
+    }
+    markup = textify(testrenderer.render_json_schema_description(schema, req_or_res))
+    assert markup == f":{req_or_res}json name:\n:{req_or_res}jsonobj name: string"
+
+
+@pytest.mark.parametrize("req_or_res", ["req", "res"])
+def test_openapi31_nullable_array_fields(testrenderer, req_or_res):
+    schema = {
+        "type": ["null", "array"],
+        "items": {
+            "type": ["null", "object"],
+            "properties": {"name": {"type": "string"}},
+        },
+    }
+    markup = textify(testrenderer.render_json_schema_description(schema, req_or_res))
+    assert (
+        markup == f":{req_or_res}jsonarr name:\n:{req_or_res}jsonarrtype name: string"
+    )
+
+
+@pytest.mark.parametrize("req_or_res", ["req", "res"])
+def test_openapi31_nullable_field_markers(testrenderer, req_or_res):
+    schema = {
+        "type": ["object", "null"],
+        "required": ["date"],
+        "properties": {
+            "date": {"type": ["string", "null"], "format": "date"},
+            "data": {
+                "type": ["object", "null"],
+                "properties": {"name": {"type": "string"}},
+            },
+            "values": {"type": ["array", "null"]},
+        },
+    }
+    markup = textify(testrenderer.render_json_schema_description(schema, req_or_res))
+    assert markup == textwrap.dedent(
+        f"""\
+        :{req_or_res}json date:
+        :{req_or_res}jsonobj date: string:date, null, required
+        :{req_or_res}json data:
+        :{req_or_res}jsonobj data: object, null
+        :{req_or_res}json data.name:
+        :{req_or_res}jsonobj data.name: string
+        :{req_or_res}json values:
+        :{req_or_res}jsonobj values: array, null
+        """.rstrip()
+    )
+    assert schema["properties"]["date"]["type"] == ["string", "null"]
+
+
 @pytest.mark.parametrize(
     ["req_or_res", "directive", "typedirective"],
     [

@@ -584,6 +584,44 @@ def test_oas3_request_body(testrenderer, oas_fragment):
         """)
 
 
+def test_openapi31_nullable_body_descriptions(testrenderer, oas_fragment):
+    spec = oas_fragment("""
+        openapi: 3.1.0
+        info:
+          title: Nullable bodies
+          version: "1.0"
+        paths:
+          /resources:
+            post:
+              requestBody:
+                content:
+                  application/json:
+                    schema: &resource
+                      type: [object, 'null']
+                      properties:
+                        name:
+                          type: string
+                        unrestricted: true
+              responses:
+                '200':
+                  description: A response.
+                  content:
+                    application/json:
+                      schema:
+                        type: [array, 'null']
+                        items: *resource
+        """)
+
+    markup = textify(testrenderer.render_restructuredtext_markup(spec))
+    assert (
+        "**Request body** (``application/json``)\n\n   ``object``, ``null``" in markup
+    )
+    assert ":reqjsonobj name: string" in markup
+    assert "**Response 200** (``application/json``)\n\n   ``array``, ``null``" in markup
+    assert ":resjsonarrtype name: string" in markup
+    assert ".. sourcecode:: http" not in markup
+
+
 def test_oas3_response_example_2xx(testrenderer, oas_fragment):
     """Response examples are rendered for 2XX status codes."""
 
