@@ -11,6 +11,7 @@ Tests some stuff of ``sphinxcontrib.openapi`` module.
 import html
 import json
 import os
+import pathlib
 import textwrap
 import collections
 from unittest import mock
@@ -18,7 +19,7 @@ from unittest import mock
 import py
 import pytest
 
-from sphinxcontrib.openapi import renderers
+from sphinxcontrib.openapi import __main__, renderers
 from sphinxcontrib.openapi import openapi20
 from sphinxcontrib.openapi import utils
 
@@ -2004,6 +2005,35 @@ class TestOpenApi31HttpDomain:
         )
 
 
+@pytest.mark.parametrize("entrypoint", ["directive", "cli"])
+def test_relative_ref_in_spec_directory(
+    tmp_path, run_sphinx, monkeypatch, capsys, entrypoint
+):
+    """Resolve references beside the spec even when its path contains a '#'."""
+    folder = tmp_path / "src" / "api #1"
+    folder.mkdir()
+    (folder / "spec.yaml").write_text(
+        "openapi: 3.0.0\npaths:\n  /items:\n    $ref: items.yaml\n", encoding="utf-8"
+    )
+    (folder / "items.yaml").write_text(
+        "get:\n  summary: List items\n  responses:\n    '200': {description: OK}\n",
+        encoding="utf-8",
+    )
+
+    if entrypoint == "directive":
+        app = run_sphinx("api #1/spec.yaml", return_app=True, warningiserror=True)
+        result = app.env.get_doctree("index").astext()
+    else:
+        monkeypatch.chdir(tmp_path / "src")
+        monkeypatch.setattr(
+            "sys.argv", ["oas2rst", "-i", "api #1/spec.yaml", "-o", "-"]
+        )
+        __main__.main()
+        result = capsys.readouterr().out
+
+    assert "List items" in result
+
+
 class TestResolveRefs:
     def test_ref_resolving(self):
         data = {
@@ -2039,7 +2069,7 @@ class TestResolveRefs:
         }
 
     def test_relative_ref_resolving_on_fs(self):
-        baseuri = f"file://{os.path.abspath(__file__)}"
+        baseuri = pathlib.Path(__file__).absolute().as_uri()
 
         data = {
             "bar": {

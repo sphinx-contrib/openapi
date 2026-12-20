@@ -1,5 +1,6 @@
 import argparse
 import logging
+import pathlib
 
 from sphinxcontrib.openapi import directive, renderers
 
@@ -60,7 +61,7 @@ def main():
     if options.group:
         openapi_options["group"] = True
 
-    openapi_options.setdefault("uri", f"file://{options.input}")
+    openapi_options["uri"] = pathlib.Path(options.input).absolute().as_uri()
     spec = directive._get_spec(options.input, options.encoding)
     renderer = renderers.HttpdomainOldRenderer(None, openapi_options)
 
