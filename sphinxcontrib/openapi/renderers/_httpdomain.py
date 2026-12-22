@@ -7,6 +7,7 @@ import functools
 import http.client
 import json
 import re
+from urllib.parse import urlencode
 
 import deepmerge
 import docutils.parsers.rst.directives as directives
@@ -72,10 +73,19 @@ def _iterinorder(iterable, order_by, key=lambda x: x, case_sensitive=False):
 
 
 def _format_example(content_type, value, *, literal=False):
+    mimetype = content_type.split(";", 1)[0].strip().lower()
+    if mimetype == "application/x-www-form-urlencoded" and isinstance(value, dict):
+        # Use the default form representation: repeat the key for array items.
+        return urlencode(
+            [
+                (name, item if isinstance(item, str) else json.dumps(item))
+                for name, field in value.items()
+                for item in (field if isinstance(field, list) else [field])
+            ]
+        )
     if isinstance(value, str):
         # Explicit legacy strings may be preformatted payloads. Generated
         # values and schema examples arrays instead supply literal values.
-        mimetype = content_type.split(";", 1)[0].strip().lower()
         if not _is_json_mimetype(mimetype) or (value and not literal):
             return value
     return json.dumps(value, indent=2)
@@ -86,6 +96,11 @@ def _iterexamples(media_types, example_preference, examples_from_schemas):
 
     for content_type in _iterinorder(media_types, example_preference):
         media_type = media_types[content_type]
+        schema = media_type.get("schema")
+        schema_type = schema.get("type") if isinstance(schema, dict) else None
+        literal = schema_type == "string" or (
+            isinstance(schema_type, list) and "string" in schema_type
+        )
 
         # Media-level examples take precedence over schema examples.
         for example in (media_type.get("examples") or {}).values():
@@ -106,13 +121,14 @@ def _iterexamples(media_types, example_preference, examples_from_schemas):
                 yield content_type, response.text
                 break
             if "value" in example:
-                yield content_type, _format_example(content_type, example["value"])
+                yield (
+                    content_type,
+                    _format_example(content_type, example["value"], literal=literal),
+                )
                 break
         else:
             # No named example supplied a value. A falsey value still counts
             # as supplied, so test for keys rather than truthiness.
-            schema = media_type.get("schema")
-            literal = False
             if "example" in media_type:
                 value = media_type["example"]
             elif isinstance(schema, dict) and "example" in schema:
@@ -488,11 +504,16 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
                 self.render_security(operation.get("security", self._security))
             )
 
-        yield from indented(self.render_parameters(operation.get("parameters", [])))
+        parameters = operation.get("parameters", [])
+        yield from indented(self.render_parameters(parameters))
         if "requestBody" in operation:
-            yield from indented(
-                self.render_request_body(operation["requestBody"], endpoint, method)
-            )
+            body = self.render_request_body(operation["requestBody"], endpoint, method)
+            first = next(body)
+            # Keep body fields in the parameter field list, but separate blocks.
+            if parameters and first and not first.startswith(":"):
+                yield ""
+            yield from indented((first,))
+            yield from indented(body)
         yield from indented(self.render_responses(operation.get("responses", {})))
         for name, callback in operation.get("callbacks", {}).items():
             yield ""
