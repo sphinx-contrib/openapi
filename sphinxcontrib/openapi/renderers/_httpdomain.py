@@ -480,7 +480,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             yield from indented(
                 self.render_request_body(operation["requestBody"], endpoint, method)
             )
-        yield from indented(self.render_responses(operation["responses"]))
+        yield from indented(self.render_responses(operation.get("responses", {})))
         for name, callback in operation.get("callbacks", {}).items():
             yield ""
             yield f"   .. admonition:: Callback: {name}"
