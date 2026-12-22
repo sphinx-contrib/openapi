@@ -739,6 +739,20 @@ def test_oas3_response_example_2xx(testrenderer, oas_fragment):
         """)
 
 
+@pytest.mark.parametrize("version", ["v2.0", "v3.0"])
+def test_expanded_petstore_required_fields(testrenderer, get_testspec, version):
+    markup = textify(
+        testrenderer.render_restructuredtext_markup(
+            get_testspec(version, "petstore-expanded.yaml")
+        )
+    )
+    assert markup.count(":resjsonobj name: string, required") == 2
+    assert markup.count(":resjsonobj id: integer:int64, required") == 2
+    assert ":resjsonarrtype name: string, required" in markup
+    assert ":resjsonarrtype id: integer:int64, required" in markup
+    assert ":reqjsonobj name: string, required" in markup
+
+
 @pytest.mark.parametrize("version", ["3.0.3", "3.1.0"])
 @pytest.mark.parametrize(
     "metadata",
