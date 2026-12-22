@@ -9,6 +9,7 @@ The main directive for the extension.
 """
 
 import functools
+import pathlib
 
 from docutils.parsers.rst import directives
 from sphinx.util.docutils import SphinxDirective
@@ -63,7 +64,7 @@ def create_directive_from_renderer(renderer_cls):
             # URI parameter is crucial for resolving relative references. So we
             # need to set this option properly as it's used later down the
             # stack.
-            self.options.setdefault("uri", f"file://{abspath}")
+            self.options.setdefault("uri", pathlib.Path(abspath).as_uri())
 
             # Add a given OpenAPI spec as a dependency of the referring
             # reStructuredText document, so the document is rebuilt each time
