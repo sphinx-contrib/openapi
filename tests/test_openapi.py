@@ -1092,6 +1092,39 @@ class TestOpenApi3HttpDomain:
         """).lstrip()
         )
 
+    def test_parameter_schema_without_type(self):
+        renderer = renderers.HttpdomainOldRenderer(None, {})
+        text = "\n".join(
+            renderer.render_restructuredtext_markup(
+                {
+                    "openapi": "3.0.0",
+                    "paths": {
+                        "/resources/{kind}": {
+                            "get": {
+                                "summary": "List Resources",
+                                "parameters": [
+                                    {
+                                        "name": "kind",
+                                        "in": "path",
+                                        "required": True,
+                                        "schema": {"enum": ["a", "b"]},
+                                    },
+                                    {
+                                        "name": "status",
+                                        "in": "query",
+                                        "schema": {"enum": ["PENDING", "TRUSTED"]},
+                                    },
+                                ],
+                                "responses": {"200": {"description": "ok"}},
+                            },
+                        },
+                    },
+                }
+            )
+        )
+        assert ":param kind:" in text
+        assert ":query status:" in text
+
     def test_required_parameters(self):
         renderer = renderers.HttpdomainOldRenderer(None, {})
         text = "\n".join(

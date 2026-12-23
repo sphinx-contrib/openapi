@@ -244,6 +244,14 @@ def _example(media_type_objects, method=None, endpoint=None, status=None, nb_ind
                 yield ""
 
 
+def _param_field(role, param):
+    # "type" is optional in a JSON Schema (e.g. an enum-only schema).
+    type_ = param.get("schema", {}).get("type")
+    if type_ is None:
+        return ":{} {}:".format(role, param["name"])
+    return ":{} {} {}:".format(role, type_, param["name"])
+
+
 def _httpresource(
     endpoint, method, properties, convert, render_examples, render_request
 ):
@@ -269,18 +277,14 @@ def _httpresource(
 
     # print request's path params
     for param in filter(lambda p: p["in"] == "path", parameters):
-        yield indent + ":param {type} {name}:".format(
-            type=param["schema"]["type"], name=param["name"]
-        )
+        yield indent + _param_field("param", param)
 
         for line in convert(param.get("description", "")).splitlines():
             yield "{indent}{indent}{line}".format(**locals())
 
     # print request's query params
     for param in filter(lambda p: p["in"] == "query", parameters):
-        yield indent + ":query {type} {name}:".format(
-            type=param["schema"]["type"], name=param["name"]
-        )
+        yield indent + _param_field("query", param)
         for line in convert(param.get("description", "")).splitlines():
             yield "{indent}{indent}{line}".format(**locals())
         if param.get("required", False):
