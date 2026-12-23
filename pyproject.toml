@@ -10,6 +10,9 @@ license = "BSD-3-Clause"
 authors = [
     {name = "Ihor Kalnytskyi", email = "ihor@kalnytskyi.com"},
 ]
+maintainers = [
+    {name = "Stephen Finucane", email = "stephen@that.guru"},
+]
 keywords = ["sphinx", "openapi", "swagger", "rest", "api", "renderer", "docs"]
 classifiers = [
     "Topic :: Documentation",
