@@ -5,6 +5,65 @@
 Here you can see the list of changes between each 'sphinxcontrib-openapi'
 release.
 
+0.11.0 (2026-12-23)
+===================
+
+- Add support for rendering OpenAPI 3 callbacks and OpenAPI 3.1 webhooks,
+  including webhook-only documents, in the new HTTP-domain renderer.
+- Render request bodies for each media type, including multipart and form
+  fields, in the new renderer.
+- Describe all successful response variants by status code and media type in
+  the new renderer.
+- Add an ``info`` option to render the API title and description in the new
+  renderer.
+- Add a ``security`` option to render effective operation security requirements,
+  including inherited requirements and anonymous access, in the new renderer.
+- Support legacy ``format``, ``request`` and ``examples`` options in the new
+  renderer.
+- Support ``paths``, ``include``, ``exclude`` and ``methods`` filtering in the
+  new renderer.
+- Support grouping operations by tag in the new renderer.
+- Improve OpenAPI 3.1 schema descriptions and example generation for nullable
+  type arrays, boolean schemas, positional array items and arrays without an
+  item schema.
+- Support OpenAPI 3.1 schema ``examples`` arrays.
+- Render operations without a ``responses`` object.
+- Preserve falsey request and response examples, including ``false``, ``0``,
+  ``null`` and empty strings or collections.
+- Correctly quote inline JSON string examples and URL-encode form body examples.
+- Fix example generation for composed array item schemas.
+- Fix reStructuredText spacing between parameter fields and request examples.
+- Fix path-level parameter inheritance so operation-level definitions take
+  precedence, and ignore path metadata when identifying operations.
+- Preserve required constraints and nested fields in composed schema
+  descriptions.
+- Handle integer response codes and render wildcard and ``default`` response
+  codes without HTTP-domain warnings.
+- Preserve unquoted YAML dates and timestamps as strings to avoid JSON
+  serialization errors.
+- Fix local OpenAPI reference resolution by using properly escaped file URIs.
+- Normalize whitespace-delimited option strings when using the renderer
+  programmatically.
+
+0.10.0 (2026-10-11)
+===================
+
+- Drop support for Python 3.10. Python 3.11 or later is now required.
+- Fix parsing of ``response-examples-for``, ``request-parameters-order``,
+  ``example-preference``, ``request-example-preference`` and
+  ``response-example-preference`` options in the new HTTP-domain renderer.
+  Reject empty values for whitespace-delimited options.
+- Fix example generation for ``allOf`` schemas containing non-object types,
+  boolean subschemas or annotation-only subschemas. Prefer explicit non-object
+  examples over generated values regardless of subschema order.
+- Fix rendering of multiline operation summaries in the new renderer to avoid
+  reStructuredText warnings.
+- Handle non-object request bodies in the legacy OpenAPI 3.0 renderer.
+- Fix missing blank lines after request body code blocks in the legacy OpenAPI
+  3.0 and 3.1 renderers, avoiding warnings and failures in warnings-as-errors
+  builds.
+- Document renderer configuration and the options supported by each renderer.
+
 0.9.0 (2026-02-10)
 ==================
 
