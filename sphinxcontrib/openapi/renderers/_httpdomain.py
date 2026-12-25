@@ -733,7 +733,10 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
                 bodies = []
 
         for status_code, response in responses.items():
-            yield from self.render_response(str(status_code), response)
+            status_code = str(status_code)
+            if status_code.startswith("x-"):
+                continue
+            yield from self.render_response(status_code, response)
 
         for status, media_type, schema in bodies:
             yield ""
