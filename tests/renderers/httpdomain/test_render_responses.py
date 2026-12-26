@@ -83,6 +83,36 @@ def test_render_responses_many_items(testrenderer, oas_fragment):
     )
 
 
+def test_render_responses_ignores_vendor_extensions(testrenderer, oas_fragment):
+    responses = oas_fragment("""
+        200:
+          description: Items returned.
+          headers:
+            x-request-id:
+              description: Request identifier.
+              schema:
+                type: string
+        x-internal: true
+        x-notes:
+          description: Hidden metadata.
+        default:
+          description: Unexpected response.
+        """)
+
+    assert textify(testrenderer.render_responses(responses)) == textwrap.dedent(
+        """\
+        :statuscode 200:
+           Items returned.
+
+        :resheader x-request-id:
+           Request identifier.
+        :resheadertype x-request-id: string
+        :response default:
+           Unexpected response.
+        """.rstrip()
+    )
+
+
 def test_render_responses_json_schema_description(testrenderer, oas_fragment):
     """JSON schema description is rendered."""
 
