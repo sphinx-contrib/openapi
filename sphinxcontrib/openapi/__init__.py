@@ -77,6 +77,18 @@ def setup(app):
                 typenames=("resheadertype",),
             )
 
+    # Multiple Sphinx applications can share the same HTTPResource class.
+    fields = httpdomain.HTTPResource.doc_field_types
+    if not any(field.name == "requestcookie" for field in fields):
+        fields.append(
+            httpdomain.TypedField(
+                "requestcookie",
+                label="Request Cookies",
+                names=("reqcookie",),
+                typenames=("reqcookietype",),
+            )
+        )
+
     app.setup_extension("sphinxcontrib.httpdomain")
     for method in sorted(utils.HTTP_METHODS):
         app.add_directive_to_domain(

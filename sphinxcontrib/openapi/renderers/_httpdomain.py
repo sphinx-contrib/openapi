@@ -579,7 +579,12 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
         """Render OAS operation's parameter."""
 
         kinds = CaseInsensitiveDict(
-            {"path": "param", "query": "queryparam", "header": "reqheader"}
+            {
+                "path": "param",
+                "query": "queryparam",
+                "header": "reqheader",
+                "cookie": "reqcookie",
+            }
         )
         schema = parameter.get("schema", {})
 
