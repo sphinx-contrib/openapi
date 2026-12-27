@@ -52,6 +52,11 @@ def _register_rendering_directives(app, conf):
     )
 
 
+def _clear_spec_cache(app, env, docnames):
+    """Share parsed specs across directives, but only within one build."""
+    directive._get_spec.cache_clear()
+
+
 def setup(app):
     app.add_config_value("openapi_default_renderer", _DEFAULT_RENDERER_NAME, "html")
     app.add_config_value("openapi_renderers", {}, "html")
@@ -85,5 +90,6 @@ def setup(app):
             directive.create_outbound_directive(method),
         )
     app.connect("config-inited", _register_rendering_directives)
+    app.connect("env-before-read-docs", _clear_spec_cache)
 
     return {"version": __version__, "parallel_read_safe": True}

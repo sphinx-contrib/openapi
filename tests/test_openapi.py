@@ -2005,6 +2005,27 @@ class TestOpenApi31HttpDomain:
         )
 
 
+def test_rebuild_after_spec_change(tmp_path, run_sphinx):
+    """Rebuilding in the same process should pick up changes to the spec."""
+    spec = tmp_path / "src" / "spec.yaml"
+    original = (
+        "openapi: 3.0.0\npaths:\n  /items:\n    get:\n      summary: List items\n"
+        "      responses:\n        '200': {description: OK}\n"
+    )
+    spec.write_text(original, encoding="utf-8")
+    app = run_sphinx("spec.yaml", return_app=True, warningiserror=True)
+    assert "List items" in app.env.get_doctree("index").astext()
+
+    spec.write_text(original.replace("List items", "Show items"), encoding="utf-8")
+    # Make the dependency newer than the last build even on coarse filesystems.
+    modified = spec.stat().st_mtime + 2
+    os.utime(spec, (modified, modified))
+    app = run_sphinx("spec.yaml", return_app=True, warningiserror=True)
+    result = app.env.get_doctree("index").astext()
+    assert "Show items" in result
+    assert "List items" not in result
+
+
 @pytest.mark.parametrize("entrypoint", ["directive", "cli"])
 def test_relative_ref_in_spec_directory(
     tmp_path, run_sphinx, monkeypatch, capsys, entrypoint
