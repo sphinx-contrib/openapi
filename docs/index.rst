@@ -45,6 +45,9 @@ or:
 
    .. openapi:httpdomain:old:: specs/openapi.yml
 
+Both renderers list OpenAPI 3 parameters with ``in: cookie`` under
+**Request Cookies**, separately from request headers.
+
 
 Callbacks and webhooks
 ======================

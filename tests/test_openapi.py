@@ -2005,6 +2005,43 @@ class TestOpenApi31HttpDomain:
         )
 
 
+@pytest.mark.parametrize("renderer", ["httpdomain:old", "httpdomain"])
+@pytest.mark.parametrize("version", ["3.0.3", "3.1.0"])
+def test_cookie_parameters(tmp_path, run_sphinx, renderer, version):
+    """Cookie parameters are documented separately from request headers."""
+    (tmp_path / "src" / "spec.yaml").write_text(
+        textwrap.dedent(f"""\
+            openapi: {version}
+            paths:
+              /items:
+                get:
+                  summary: List items
+                  parameters:
+                    - name: language
+                      in: cookie
+                      description: Preferred language.
+                      required: true
+                      schema: {{type: string}}
+                  responses:
+                    '200': {{description: OK}}
+            """),
+        encoding="utf-8",
+    )
+
+    app = run_sphinx(
+        "spec.yaml", renderer=renderer, return_app=True, warningiserror=True
+    )
+    result = app.env.get_doctree("index").astext()
+    assert app.statuscode == 0
+    assert "Request Cookies" in result
+    assert "language" in result
+    assert "Preferred language." in result
+    assert "required" in result.lower()
+    assert "Request Headers" not in result
+    if renderer == "httpdomain":
+        assert "string, required" in result
+
+
 @pytest.mark.parametrize("entrypoint", ["directive", "cli"])
 def test_relative_ref_in_spec_directory(
     tmp_path, run_sphinx, monkeypatch, capsys, entrypoint

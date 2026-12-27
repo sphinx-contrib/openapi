@@ -385,9 +385,10 @@ def _httpresource(
             ):
                 yield line
 
-    # print request header params
-    for param in filter(lambda p: p["in"] == "header", parameters):
-        yield indent + ":reqheader {name}:".format(**param)
+    # print request header and cookie params
+    for param in filter(lambda p: p["in"] in ("header", "cookie"), parameters):
+        field = "reqcookie" if param["in"] == "cookie" else "reqheader"
+        yield f"{indent}:{field} {param['name']}:"
         for line in convert(param.get("description", "")).splitlines():
             yield "{indent}{indent}{line}".format(**locals())
         if param.get("required", False):
