@@ -55,6 +55,14 @@ include = ["sphinxcontrib.*"]
 
 [tool.setuptools_scm]
 
+[tool.towncrier]
+directory = "newsfragments"
+filename = "CHANGES"
+title_format = "{version} ({project_date})"
+issue_format = "`#{issue} <https://github.com/sphinx-contrib/openapi/issues/{issue}>`__"
+ignore = ["README.rst"]
+wrap = true
+
 [tool.ruff.format]
 docstring-code-format = true
 
