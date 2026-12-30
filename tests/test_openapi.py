@@ -709,6 +709,30 @@ class TestOpenApi2HttpDomain:
         assert text == text2
 
 
+@pytest.mark.parametrize("version", ["3.0.3", "3.1.0"])
+@pytest.mark.parametrize("as_array", [False, True])
+def test_read_only_request_example(version, as_array):
+    schema = {
+        "type": "object",
+        "properties": {"id": {"type": "integer", "readOnly": True}},
+    }
+    if as_array:
+        schema = {"type": "array", "items": schema}
+    content = {"application/json": {"schema": schema}}
+    operation = {
+        "summary": "Create",
+        "requestBody": {"content": content},
+        "responses": {"200": {"description": "OK", "content": content}},
+    }
+    spec = {"openapi": version, "paths": {"/items": {"post": operation}}}
+    renderer = renderers.HttpdomainOldRenderer(None, {"examples": True})
+    text = "\n".join(renderer.render_restructuredtext_markup(spec))
+    request, response = text.split("HTTP/1.1 200 OK")
+    assert '"id"' not in request
+    assert "{}" in request
+    assert '"id"' in response
+
+
 class TestOpenApi3HttpDomain:
     def test_basic(self):
         renderer = renderers.HttpdomainOldRenderer(None, {})
