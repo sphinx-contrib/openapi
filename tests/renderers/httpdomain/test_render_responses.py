@@ -2,6 +2,8 @@
 
 import textwrap
 
+import pytest
+
 from sphinxcontrib.openapi import renderers
 
 
@@ -113,16 +115,26 @@ def test_render_responses_ignores_vendor_extensions(testrenderer, oas_fragment):
     )
 
 
-def test_render_responses_json_schema_description(testrenderer, oas_fragment):
+@pytest.mark.parametrize(
+    "content_type",
+    [
+        "application/json",
+        "Application/JSON; charset=utf-8",
+        "application/problem+json; charset=utf-8",
+    ],
+)
+def test_render_responses_json_schema_description(
+    testrenderer, oas_fragment, content_type
+):
     """JSON schema description is rendered."""
 
     markup = textify(
         testrenderer.render_responses(
-            oas_fragment("""
+            oas_fragment(f"""
                 '200':
                   description: An evidence.
                   content:
-                    application/json:
+                    {content_type}:
                       schema:
                         properties:
                           foo:

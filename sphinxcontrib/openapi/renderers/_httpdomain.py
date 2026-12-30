@@ -182,6 +182,7 @@ def _get_markers_from_object(oas_object, schema):
 def _is_json_mimetype(mimetype):
     """Returns 'True' if a given mimetype implies JSON data."""
 
+    mimetype = mimetype.split(";", 1)[0].strip().lower()
     return any(
         [
             mimetype == "application/json",
