@@ -31,6 +31,13 @@ and feel free to use the ``openapi`` directive to render OpenAPI specs
    .. openapi:: path/to/openapi.yml
 
 
+Contributing
+============
+
+See the `contributing guide <CONTRIBUTING.rst>`_ for local checks and release
+note fragments.
+
+
 Links
 =====
 
