@@ -79,6 +79,13 @@ def _dict_merge(dct, merge_dct):
             dct[k] = merge_dct[k]
 
 
+def _example_value(schema, method):
+    # A property can be omitted, but a request body or array item still
+    # needs a JSON value when all its properties are read-only.
+    value = _parse_schema(schema, method)
+    return {} if value is _READONLY_PROPERTY else value
+
+
 def _parse_schema(schema, method):
     """
     Convert a Schema Object to a Python object.
@@ -140,12 +147,12 @@ def _parse_schema(schema, method):
         # special case oneOf and anyOf so that we can show examples for all
         # possible combinations
         if "oneOf" in schema["items"]:
-            return [_parse_schema(x, method) for x in schema["items"]["oneOf"]]
+            return [_example_value(x, method) for x in schema["items"]["oneOf"]]
 
         if "anyOf" in schema["items"]:
-            return [_parse_schema(x, method) for x in schema["items"]["anyOf"]]
+            return [_example_value(x, method) for x in schema["items"]["anyOf"]]
 
-        return [_parse_schema(schema["items"], method)]
+        return [_example_value(schema["items"], method)]
 
     if schema_type == "object":
         if (
@@ -214,7 +221,7 @@ def _example(media_type_objects, method=None, endpoint=None, status=None, nb_ind
                 if re.match(r"application/[a-zA-Z\+]*json", content_type) is None:
                     LOG.info("skipping non-JSON example generation.")
                     continue
-                example = _parse_schema(content["schema"], method=method)
+                example = _example_value(content["schema"], method=method)
 
             if method is None:
                 examples["Example response"] = {
