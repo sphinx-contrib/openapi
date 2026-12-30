@@ -1,7 +1,8 @@
-include README.rst LICENSE CHANGES
+include README.rst CONTRIBUTING.rst LICENSE CHANGES
 include tox.ini
 
 recursive-include docs *
+recursive-include newsfragments *
 recursive-include tests *
 
 prune docs/_build

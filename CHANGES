@@ -5,6 +5,8 @@
 Here you can see the list of changes between each 'sphinxcontrib-openapi'
 release.
 
+.. towncrier release notes start
+
 0.12.0 (2026-12-30)
 ===================
 
