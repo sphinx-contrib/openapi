@@ -12,7 +12,13 @@ def textify(generator):
 
 
 @pytest.mark.parametrize(
-    "content_type", ["application/json", "application/foobar+json"]
+    "content_type",
+    [
+        "application/json",
+        "application/foobar+json",
+        "Application/JSON; charset=utf-8",
+        "application/problem+json; charset=utf-8",
+    ],
 )
 def test_render_request_body_schema_description(
     testrenderer, oas_fragment, content_type

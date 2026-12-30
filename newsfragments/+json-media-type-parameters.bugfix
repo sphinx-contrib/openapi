@@ -1,0 +1,1 @@
+Render the fields of JSON request and response bodies as usual in the new HTTP domain renderer when the media type has parameters or capital letters, such as ``application/json; charset=utf-8``. Request body fields were missing before.
