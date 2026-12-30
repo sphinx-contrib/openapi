@@ -38,9 +38,12 @@
    :resjson created_at:
       The date the user account was created.
    :resjsonobj created_at: string:date
-   :resjson deleted_at:
+   :resjson deleted_at (anyOf alternative 1):
       The date the user account was deleted.
-   :resjsonobj deleted_at: string:date
+   :resjsonobj deleted_at (anyOf alternative 1): string:date
+   :resjson deleted_at (anyOf alternative 2):
+      The date the user account was deleted.
+   :resjsonobj deleted_at (anyOf alternative 2): null
 
    :statuscode 200:
       The expected information about a user.

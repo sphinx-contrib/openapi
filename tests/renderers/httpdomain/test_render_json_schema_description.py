@@ -423,14 +423,11 @@ def test_render_json_schema_description_root_any_of_object(
             req_or_res,
         )
     )
-    assert markup == textwrap.dedent(
-        f"""\
-        :{directive} prop_a:
-        :{typedirective} prop_a: string
-        :{directive} prop_b:
-        :{typedirective} prop_b: number
-        """.rstrip()
-    )
+    assert "**anyOf alternative 1**" in markup
+    assert f":{typedirective} prop_a: string" in markup
+    assert f":{typedirective} prop_b: number" in markup
+    assert "**anyOf alternative 2**" in markup
+    assert f":{typedirective} prop_c.eggs: boolean" in markup
 
 
 @pytest.mark.parametrize(
@@ -465,12 +462,10 @@ def test_render_json_schema_description_root_any_of_array(
             req_or_res,
         )
     )
-    assert markup == textwrap.dedent(
-        f"""\
-        :{directive} prop:
-        :{typedirective} prop: string
-        """.rstrip()
-    )
+    first, second = markup.split("**anyOf alternative 2**")
+    assert "**anyOf alternative 1**" in first
+    assert f":{typedirective} prop: string" in first
+    assert f":{typedirective} prop: number" in second
 
 
 @pytest.mark.parametrize(
@@ -490,25 +485,23 @@ def test_render_json_schema_description_root_any_of_array(
         pytest.param("integer"),
     ],
 )
-def test_render_json_schema_description_root_any_of_unsupported(
+def test_render_json_schema_description_root_any_of_primitive(
     testrenderer, oas_fragment, schema_type, req_or_res, directive, typedirective
 ):
-    """JSON schema description is not generated for anyOf unsupported type in root."""
+    """JSON schema description is generated for anyOf a primitive type in root."""
 
     markup = textify(
         testrenderer.render_json_schema_description(
             oas_fragment(f"""
                 anyOf:
-                  - type: {schema_type}
+                  - type: "{schema_type}"
                   - type: object
                 """),
             req_or_res,
         )
     )
-    assert markup == textwrap.dedent(
-        """\
-        """.rstrip()
-    )
+    assert f"**anyOf alternative 1**\n\n{schema_type}" in markup
+    assert "**anyOf alternative 2**\n\nobject" in markup
 
 
 @pytest.mark.parametrize(
@@ -544,14 +537,11 @@ def test_render_json_schema_description_root_one_of_object(
             req_or_res,
         )
     )
-    assert markup == textwrap.dedent(
-        f"""\
-        :{directive} prop_a:
-        :{typedirective} prop_a: string
-        :{directive} prop_b:
-        :{typedirective} prop_b: number
-        """.rstrip()
-    )
+    assert "**oneOf alternative 1**" in markup
+    assert f":{typedirective} prop_a: string" in markup
+    assert f":{typedirective} prop_b: number" in markup
+    assert "**oneOf alternative 2**" in markup
+    assert f":{typedirective} prop_c.eggs: boolean" in markup
 
 
 @pytest.mark.parametrize(
@@ -586,12 +576,10 @@ def test_render_json_schema_description_root_one_of_array(
             req_or_res,
         )
     )
-    assert markup == textwrap.dedent(
-        f"""\
-        :{directive} prop:
-        :{typedirective} prop: string
-        """.rstrip()
-    )
+    first, second = markup.split("**oneOf alternative 2**")
+    assert "**oneOf alternative 1**" in first
+    assert f":{typedirective} prop: string" in first
+    assert f":{typedirective} prop: number" in second
 
 
 @pytest.mark.parametrize(
@@ -611,25 +599,23 @@ def test_render_json_schema_description_root_one_of_array(
         pytest.param("integer"),
     ],
 )
-def test_render_json_schema_description_root_one_of_unsupported(
+def test_render_json_schema_description_root_one_of_primitive(
     testrenderer, oas_fragment, schema_type, req_or_res, directive, typedirective
 ):
-    """JSON schema description is not generated for oneOf unsupported type in root."""
+    """JSON schema description is generated for oneOf a primitive type in root."""
 
     markup = textify(
         testrenderer.render_json_schema_description(
             oas_fragment(f"""
                 oneOf:
-                  - type: {schema_type}
+                  - type: "{schema_type}"
                   - type: object
                 """),
             req_or_res,
         )
     )
-    assert markup == textwrap.dedent(
-        """\
-        """.rstrip()
-    )
+    assert f"**oneOf alternative 1**\n\n{schema_type}" in markup
+    assert "**oneOf alternative 2**\n\nobject" in markup
 
 
 @pytest.mark.parametrize(
@@ -1241,12 +1227,10 @@ def test_render_json_schema_description_any_of(
             req_or_res,
         )
     )
-    assert markup == textwrap.dedent(
-        f"""\
-        :{directive} some_key:
-        :{typedirective} some_key: integer
-        """.rstrip()
-    )
+    assert f":{directive} some_key (anyOf alternative 1):" in markup
+    assert f":{typedirective} some_key (anyOf alternative 1): integer" in markup
+    assert f":{directive} some_key (anyOf alternative 2):" in markup
+    assert f":{typedirective} some_key (anyOf alternative 2): string" in markup
 
 
 @pytest.mark.parametrize(
@@ -1274,12 +1258,10 @@ def test_render_json_schema_description_one_of(
             req_or_res,
         )
     )
-    assert markup == textwrap.dedent(
-        f"""\
-        :{directive} some_key:
-        :{typedirective} some_key: integer
-        """.rstrip()
-    )
+    assert f":{directive} some_key (oneOf alternative 1):" in markup
+    assert f":{typedirective} some_key (oneOf alternative 1): integer" in markup
+    assert f":{directive} some_key (oneOf alternative 2):" in markup
+    assert f":{typedirective} some_key (oneOf alternative 2): string" in markup
 
 
 @pytest.mark.parametrize(
@@ -1392,12 +1374,10 @@ def test_render_json_schema_description_any_of_shared_type(
             req_or_res,
         )
     )
-    assert markup == textwrap.dedent(
-        f"""\
-        :{directive} some_key:
-        :{typedirective} some_key: string
-        """.rstrip()
-    )
+    assert f":{directive} some_key (anyOf alternative 1):" in markup
+    assert f":{typedirective} some_key (anyOf alternative 1): string" in markup
+    assert f":{directive} some_key (anyOf alternative 2):" in markup
+    assert f":{typedirective} some_key (anyOf alternative 2): string" in markup
 
 
 @pytest.mark.parametrize(
@@ -1426,12 +1406,10 @@ def test_render_json_schema_description_one_of_shared_type(
             req_or_res,
         )
     )
-    assert markup == textwrap.dedent(
-        f"""\
-        :{directive} some_key:
-        :{typedirective} some_key: string
-        """.rstrip()
-    )
+    assert f":{directive} some_key (oneOf alternative 1):" in markup
+    assert f":{typedirective} some_key (oneOf alternative 1): string" in markup
+    assert f":{directive} some_key (oneOf alternative 2):" in markup
+    assert f":{typedirective} some_key (oneOf alternative 2): string" in markup
 
 
 @pytest.mark.parametrize(
@@ -1564,3 +1542,58 @@ def test_render_json_schema_description_enum_wo_type(
         :{typedirective} root: enum
         """.rstrip()
     )
+
+
+def test_render_root_array_item_alternatives(testrenderer, oas_fragment):
+    schema = oas_fragment("""
+        type: array
+        items:
+          type: object
+          required: [id]
+          properties:
+            id: {type: integer}
+          oneOf:
+            - false
+            - required: [name]
+              properties:
+                name: {type: string}
+            - required: [url]
+              properties:
+                url: {type: string}
+        """)
+    markup = textify(testrenderer.render_json_schema_description(schema, "req"))
+    first, second = markup.split("**oneOf alternative 3**")
+    assert "**oneOf alternative 1**" not in markup
+    assert first.startswith("\n**oneOf alternative 2**")
+    assert ":reqjsonarrtype id: integer, required" in first
+    assert ":reqjsonarrtype name: string, required" in first
+    assert ":reqjsonarrtype id: integer, required" in second
+    assert ":reqjsonarrtype url: string, required" in second
+    assert "name:" not in second
+    assert "url:" not in first
+
+
+def test_render_nested_alternatives(testrenderer, oas_fragment):
+    schema = oas_fragment("""
+        type: object
+        required: [value]
+        properties:
+          value:
+            oneOf:
+              - type: object
+                required: [nested]
+                properties:
+                  nested:
+                    anyOf:
+                      - type: string
+                      - type: integer
+              - type: boolean
+        """)
+    markup = textify(testrenderer.render_json_schema_description(schema, "req"))
+    assert ":reqjsonobj value (oneOf alternative 1): object, required" in markup
+    assert ":reqjsonobj value (oneOf alternative 2): boolean, required" in markup
+    for index, kind in enumerate(("string", "integer"), 1):
+        assert (
+            ":reqjsonobj value (oneOf alternative 1)."
+            f"nested (anyOf alternative {index}): {kind}, required" in markup
+        )

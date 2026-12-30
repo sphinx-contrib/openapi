@@ -874,21 +874,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             if isinstance(schema, bool):
                 return schema
 
-            if "oneOf" in schema or "anyOf" in schema:
-                merged_schema = schema.copy()
-                keyword = "oneOf" if "oneOf" in schema else "anyOf"
-                # Describe the first variant that can allow a value.
-                first = next(
-                    (item for item in merged_schema.pop(keyword) if item is not False),
-                    False,
-                )
-                if first is False:
-                    return False
-                if first is not True:
-                    merged_schema.update(first)
-                return merged_schema
-
-            elif "allOf" in schema:
+            if "allOf" in schema:
                 # Since the item is represented by all schemas from the array,
                 # the best we can do is to render them all at once
                 # sequentially. Please note, the only way the end result will
@@ -912,27 +898,47 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
 
             return schema
 
+        def _variants(schema):
+            if not isinstance(schema, dict):
+                return []
+            for keyword in ("oneOf", "anyOf"):
+                if keyword in schema:
+                    common = {
+                        key: value for key, value in schema.items() if key != keyword
+                    }
+                    return [
+                        (
+                            f"{keyword} alternative {index}",
+                            _merge_mappings(
+                                copy.deepcopy(common),
+                                copy.deepcopy(item if isinstance(item, dict) else {}),
+                            ),
+                        )
+                        for index, item in enumerate(schema[keyword], 1)
+                        if item is not False
+                    ]
+            return []
+
         def _traverse_schema(schema, name, is_required=False):
+            if isinstance(schema, dict) and "not" in schema:
+                yield name, {}, is_required
+                return
+            schema = _resolve_combining_schema(schema)
             if isinstance(schema, bool):
                 return
+
+            if {"oneOf", "anyOf"} & schema.keys():
+                variants = _variants(schema)
+                for label, variant in variants:
+                    variant_name = f"{name} ({label})" if len(variants) > 1 else name
+                    if variant:
+                        yield from _traverse_schema(variant, variant_name, is_required)
+                    else:
+                        yield variant_name, {}, is_required
+                return
+
             schema_type = _get_single_schema_type(schema)
-
-            if {"oneOf", "anyOf", "allOf"} & schema.keys():
-                # Since an item can represented by either or any schema from
-                # the array of schema in case of `oneOf` and `anyOf`
-                # respectively, the best we can do for them is to render the
-                # first found variant. In other words, we are going to traverse
-                # only a single schema variant and leave the rest out. This is
-                # by design and it was decided so in order to keep produced
-                # description clear and simple.
-                yield from _traverse_schema(
-                    _resolve_combining_schema(schema), name, is_required=is_required
-                )
-
-            elif "not" in schema:
-                yield name, {}, is_required
-
-            elif schema_type == "object":
+            if schema_type == "object":
                 if name:
                     yield name, schema, is_required
 
@@ -957,14 +963,37 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
                     schema.get("items", True), f"{name}[]", is_required=is_required
                 )
 
-            elif "enum" in schema:
-                yield name, schema, is_required
-
-            elif schema_type is not None:
+            elif "enum" in schema or schema_type is not None:
                 yield name, schema, is_required
 
         schema = _resolve_combining_schema(schema)
         schema_type = _get_single_schema_type(schema)
+        variants = _variants(schema)
+        if schema_type == "array" and not variants and isinstance(schema, dict):
+            items = _resolve_combining_schema(schema.get("items", {}))
+            variants = [
+                (label, {**schema, "items": item}) for label, item in _variants(items)
+            ]
+        if variants:
+            if len(variants) > 1:
+                yield ""
+            for label, variant in variants:
+                fields = list(self.render_json_schema_description(variant, req_or_res))
+                if len(variants) > 1:
+                    yield f"**{label}**"
+                    yield ""
+                    if not fields:
+                        item = (
+                            variant.get("items", {})
+                            if _get_single_schema_type(variant) == "array"
+                            else variant
+                        )
+                        markers = _get_markers_from_object({}, item)
+                        yield ", ".join(markers) if markers else "Any value"
+                yield from fields
+                if len(variants) > 1:
+                    yield ""
+            return
 
         # On root level, httpdomain supports only 'object' and 'array' response
         # types. If it's something else, let's do not even try to render it.
