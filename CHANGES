@@ -5,6 +5,17 @@
 Here you can see the list of changes between each 'sphinxcontrib-openapi'
 release.
 
+0.12.0 (2026-12-30)
+===================
+
+- Reload edited OpenAPI specifications between Sphinx builds instead of reusing
+  stale cached content.
+- Ignore ``x-`` vendor extensions in OpenAPI response objects in the new
+  HTTP-domain renderer so they are not rendered as HTTP status codes.
+- Render path and query parameters whose schemas omit ``type`` (for example,
+  enum-only schemas) in the legacy OpenAPI 3.0 renderer.
+- Fix an ``argparse`` deprecation warning in the ``oas2rst`` command.
+
 0.11.0 (2026-12-23)
 ===================
 
