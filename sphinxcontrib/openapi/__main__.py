@@ -1,6 +1,8 @@
 import argparse
+import contextlib
 import logging
 import pathlib
+import sys
 
 from sphinxcontrib.openapi import directive, renderers
 
@@ -8,8 +10,7 @@ from sphinxcontrib.openapi import directive, renderers
 def main():
     parser = argparse.ArgumentParser(
         prog="oas2rst",
-        description="Export OpenAPI Specification files to reStructuredText \
-            files",
+        description="Export OpenAPI Specification files to reStructuredText files",
     )
     parser.add_argument(
         "-l",
@@ -42,12 +43,7 @@ def main():
     )
     parser.add_argument("-i", "--input", dest="input", required=True, help="Input file")
     parser.add_argument(
-        "-o",
-        "--output",
-        type=argparse.FileType("w"),
-        required=True,
-        dest="output",
-        help="Output file",
+        "-o", "--output", required=True, dest="output", help="Output file"
     )
 
     options = parser.parse_args()
@@ -65,9 +61,15 @@ def main():
     spec = directive._get_spec(options.input, options.encoding)
     renderer = renderers.HttpdomainOldRenderer(None, openapi_options)
 
-    for line in renderer.render_restructuredtext_markup(spec):
-        options.output.write(line + "\n")
-        logging.debug(line)
+    output = (
+        contextlib.nullcontext(sys.stdout)
+        if options.output == "-"
+        else open(options.output, "w")
+    )
+    with output as fh:
+        for line in renderer.render_restructuredtext_markup(spec):
+            fh.write(line + "\n")
+            logging.debug(line)
 
 
 if __name__ == "__main__":

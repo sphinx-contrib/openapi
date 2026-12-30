@@ -2026,7 +2026,7 @@ def test_rebuild_after_spec_change(tmp_path, run_sphinx):
     assert "List items" not in result
 
 
-@pytest.mark.parametrize("entrypoint", ["directive", "cli"])
+@pytest.mark.parametrize("entrypoint", ["directive", "cli-stdout", "cli-file"])
 def test_relative_ref_in_spec_directory(
     tmp_path, run_sphinx, monkeypatch, capsys, entrypoint
 ):
@@ -2046,11 +2046,27 @@ def test_relative_ref_in_spec_directory(
         result = app.env.get_doctree("index").astext()
     else:
         monkeypatch.chdir(tmp_path / "src")
+        output = tmp_path / "output.rst"
+        to_file = entrypoint == "cli-file"
+        if to_file:
+            output.write_text("old output\n", encoding="utf-8")
         monkeypatch.setattr(
-            "sys.argv", ["oas2rst", "-i", "api #1/spec.yaml", "-o", "-"]
+            "sys.argv",
+            [
+                "oas2rst",
+                "-i",
+                "api #1/spec.yaml",
+                "-o",
+                str(output) if to_file else "-",
+            ],
         )
         __main__.main()
-        result = capsys.readouterr().out
+        if to_file:
+            result = output.read_text(encoding="utf-8")
+            assert "old output" not in result
+        else:
+            result = capsys.readouterr().out
+        assert ".. http:get:: /items\n" in result
 
     assert "List items" in result
 
