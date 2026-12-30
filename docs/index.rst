@@ -199,6 +199,14 @@ The following options are boolean flags. Pass a flag without a value to enable i
   :Type: Flag.
   :Default: Enabled.
 
+``all-examples``
+  Render all authored examples in media type preference and declaration order.
+  Label them with their declared summary or name and media type.
+  Examples are taken from the media type when available, then from the schema.
+  This flag disables synthetic examples.
+
+  :Type: Flag.
+
 ``group``
   Group selected operations into sections by their first tag. Use the order of
   tags declared in the OpenAPI document, followed by any other tags in the

@@ -656,3 +656,41 @@ def test_render_request_body_example_http_endpoint(
            bar,42
         """.rstrip()
     )
+
+
+def test_all_authored_request_examples(fakestate, oas_fragment):
+    renderer = renderers.HttpdomainRenderer(
+        fakestate,
+        {
+            "all-examples": True,
+            "generate-examples-from-schemas": True,
+            "request-example-preference": "text/plain",
+        },
+    )
+    request = oas_fragment("""
+        content:
+          application/json:
+            examples:
+              first:
+                summary: First JSON example
+                value: {"id": 1}
+              second:
+                value: {"id": 2}
+          text/plain:
+            schema:
+              type: string
+              examples: [one, two]
+          text/xml:
+            schema:
+              type: string
+        """)
+    markup = "\n".join(renderer.render_request_body_example(request, "/files", "post"))
+
+    assert markup.index("``Example 1`` (``text/plain``)") < markup.index(
+        "First JSON example"
+    )
+    assert "``Example 2`` (``text/plain``)" in markup
+    assert "``First JSON example`` (``application/json``)" in markup
+    assert "``second`` (``application/json``)" in markup
+    assert markup.count(".. sourcecode:: http") == 4
+    assert "text/xml" not in markup
