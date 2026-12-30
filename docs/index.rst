@@ -176,7 +176,6 @@ The following options are boolean flags. Pass a flag without a value to enable i
 ``no-json-schema-description`` also accept an explicit ``true`` or ``false``.
 
 ``examples``
-
   Controls rendering of request and response examples. If enabled, examples are generated from schemas when not supplied in the spec, and examples are rendered for all response codes unless ``response-examples-for`` is set.
   If disabled, neither supplied nor generated examples are rendered.
   Explicit values such as ``false``, ``null``, and empty strings or collections
@@ -193,7 +192,6 @@ The following options are boolean flags. Pass a flag without a value to enable i
   :Default: Supplied examples are rendered for requests and selected responses, but examples are not generated from schemas.
 
 ``request``
-
   Controls rendering of request body descriptions independently of examples and response schema hints.
   Unlike the old renderer, the request structure is described in the rendered operation rather than dumped as a raw JSON schema.
   ``no-json-schema-description`` takes precedence over this option.
@@ -202,7 +200,6 @@ The following options are boolean flags. Pass a flag without a value to enable i
   :Default: Enabled.
 
 ``group``
-
   Group selected operations into sections by their first tag. Use the order of
   tags declared in the OpenAPI document, followed by any other tags in the
   order they are encountered. Untagged operations appear under ``default``.
@@ -210,14 +207,13 @@ The following options are boolean flags. Pass a flag without a value to enable i
   :Type: Flag.
 
 ``info``
-
   Render the OpenAPI document title and description before the operations.
 
   :Type: Flag.
 
 ``generate-examples-from-schemas``
-
-  Whether examples should be generated from the schema if they are not provided in the spec. If unset, examples will only be generated when ``examples`` is enabled.
+  Whether examples should be generated from the schema if they are not provided in the spec.
+  If unset, examples will only be generated when ``examples`` is enabled.
   An explicit value overrides the generation setting implied by ``examples``, but ``examples: false`` always suppresses rendering.
   Generation is best effort. For OpenAPI 3.1, it handles nullable type
   arrays, boolean schemas, and positional array constraints in
@@ -227,13 +223,11 @@ The following options are boolean flags. Pass a flag without a value to enable i
   :Type: Flag.
 
 ``no-json-schema-description``
-
   Whether to disable rendering of both request and response JSON schema hints. An explicit ``false`` value leaves schema hints enabled.
 
   :Type: Flag.
 
 ``security``
-
   Render the effective security requirements for each operation, including
   inherited requirements and whether anonymous access is allowed.
 
