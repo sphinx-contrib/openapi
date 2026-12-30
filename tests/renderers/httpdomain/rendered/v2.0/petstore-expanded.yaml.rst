@@ -1,12 +1,15 @@
 .. http:get:: /pets
 
-   Returns all pets from the system that the user has access to
+   .. openapi-commonmark:: "Returns all pets from the system that the user has access to\n"
+
 
    :queryparam tags:
-      tags to filter by
+      .. openapi-commonmark:: "tags to filter by"
+
    :queryparamtype tags: array
    :queryparam limit:
-      maximum number of results to return
+      .. openapi-commonmark:: "maximum number of results to return"
+
    :queryparamtype limit: integer:int32
    :resjsonarr name:
    :resjsonarrtype name: string, required
@@ -16,14 +19,17 @@
    :resjsonarrtype id: integer:int64, required
 
    :statuscode 200:
-      pet response
+      .. openapi-commonmark:: "pet response"
+
 
    :response default:
-      unexpected error
+      .. openapi-commonmark:: "unexpected error"
+
 
 .. http:post:: /pets
 
-   Creates a new pet in the store.  Duplicates are allowed
+   .. openapi-commonmark:: "Creates a new pet in the store.  Duplicates are allowed"
+
 
    :reqjson name:
    :reqjsonobj name: string, required
@@ -39,17 +45,21 @@
    :resjsonobj id: integer:int64, required
 
    :statuscode 200:
-      pet response
+      .. openapi-commonmark:: "pet response"
+
 
    :response default:
-      unexpected error
+      .. openapi-commonmark:: "unexpected error"
+
 
 .. http:get:: /pets/{id}
 
-   Returns a user based on a single ID, if the user does not have access to the pet
+   .. openapi-commonmark:: "Returns a user based on a single ID, if the user does not have access to the pet"
+
 
    :param id:
-      ID of pet to fetch
+      .. openapi-commonmark:: "ID of pet to fetch"
+
    :paramtype id: integer:int64, required
    :resjson name:
    :resjsonobj name: string, required
@@ -59,19 +69,24 @@
    :resjsonobj id: integer:int64, required
 
    :statuscode 200:
-      pet response
+      .. openapi-commonmark:: "pet response"
+
 
    :response default:
-      unexpected error
+      .. openapi-commonmark:: "unexpected error"
+
 
 .. http:delete:: /pets/{id}
 
-   deletes a single pet based on the ID supplied
+   .. openapi-commonmark:: "deletes a single pet based on the ID supplied"
+
 
    :param id:
-      ID of pet to delete
+      .. openapi-commonmark:: "ID of pet to delete"
+
    :paramtype id: integer:int64, required
    :statuscode 204:
-      pet deleted
+      .. openapi-commonmark:: "pet deleted"
+
    :response default:
-      unexpected error
+      .. openapi-commonmark:: "unexpected error"

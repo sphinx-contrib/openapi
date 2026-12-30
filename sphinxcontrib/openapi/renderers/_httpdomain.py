@@ -13,9 +13,9 @@ import deepmerge
 import docutils.parsers.rst.directives as directives
 import requests
 import sphinx.util.logging as logging
-import sphinx_mdinclude
 
-from sphinxcontrib.openapi import _lib2to3 as lib2to3, utils
+from sphinxcontrib.openapi import _lib2to3 as lib2to3
+from sphinxcontrib.openapi import commonmark, utils
 from sphinxcontrib.openapi.renderers import abc
 from sphinxcontrib.openapi.schema_utils import NoExampleError, example_from_schema
 
@@ -265,8 +265,8 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
     """Render OpenAPI v3 using `sphinxcontrib-httpdomain` extension."""
 
     _markup_converters = {
-        "commonmark": sphinx_mdinclude.convert,
-        "restructuredtext": lambda x: x,
+        "commonmark": commonmark.as_directive,
+        "restructuredtext": str.strip,
     }
     _response_examples_for = {"200", "201", "202", "2XX"}
     _request_parameters_order = ["header", "path", "query", "cookie"]
@@ -495,7 +495,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
 
         if operation.get("description"):
             yield from indented(
-                self._convert_markup(operation["description"]).strip().splitlines()
+                self._convert_markup(operation["description"]).splitlines()
             )
             yield ""
 
@@ -602,7 +602,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
 
         if parameter.get("description"):
             yield from indented(
-                self._convert_markup(parameter["description"]).strip().splitlines()
+                self._convert_markup(parameter["description"]).splitlines()
             )
 
         markers = _get_markers_from_object(parameter, schema)
@@ -772,9 +772,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
             "response" if utils.is_special_response_code(status_code) else "statuscode"
         )
         yield f":{field} {status_code}:"
-        yield from indented(
-            self._convert_markup(response["description"]).strip().splitlines()
-        )
+        yield from indented(self._convert_markup(response["description"]).splitlines())
 
         if (
             self._render_examples
@@ -802,9 +800,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
 
                 if header_value.get("description"):
                     yield from indented(
-                        self._convert_markup(header_value["description"])
-                        .strip()
-                        .splitlines()
+                        self._convert_markup(header_value["description"]).splitlines()
                     )
 
                 schema = header_value.get("schema", {})
@@ -1006,7 +1002,7 @@ class HttpdomainRenderer(abc.RestructuredTextRenderer):
 
             if schema.get("description"):
                 yield from indented(
-                    self._convert_markup(schema["description"]).strip().splitlines()
+                    self._convert_markup(schema["description"]).splitlines()
                 )
 
             markers = _get_markers_from_object({}, schema)
