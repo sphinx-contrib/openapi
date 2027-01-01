@@ -12,6 +12,8 @@ import html
 import json
 import os
 import pathlib
+import subprocess
+import sys
 import textwrap
 import collections
 from unittest import mock
@@ -2102,6 +2104,35 @@ def test_relative_ref_in_spec_directory(
         assert ".. http:get:: /items\n" in result
 
     assert "List items" in result
+
+
+def test_cli_output_file_is_utf8(tmp_path):
+    """The output file is UTF-8, which Sphinx expects, whatever the locale."""
+    spec = tmp_path / "spec.yaml"
+    spec.write_text(
+        "openapi: 3.0.0\npaths:\n  /items:\n    get:\n      summary: Café 5 €\n"
+        "      responses:\n        '200': {description: OK}\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "output.rst"
+    # The locale encoding is only used outside UTF-8 mode, and the C locale makes
+    # it ASCII on POSIX systems.
+    subprocess.run(
+        [
+            sys.executable,
+            "-X",
+            "utf8=0",
+            "-m",
+            "sphinxcontrib.openapi",
+            "-i",
+            str(spec),
+            "-o",
+            str(output),
+        ],
+        env={**os.environ, "LC_ALL": "C"},
+        check=True,
+    )
+    assert "Café 5 €" in output.read_text(encoding="utf-8")
 
 
 class TestResolveRefs:
