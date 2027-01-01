@@ -64,7 +64,7 @@ def main():
     output = (
         contextlib.nullcontext(sys.stdout)
         if options.output == "-"
-        else open(options.output, "w")
+        else open(options.output, "w", encoding="utf-8")
     )
     with output as fh:
         for line in renderer.render_restructuredtext_markup(spec):

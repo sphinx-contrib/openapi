@@ -1,0 +1,1 @@
+Write the output file of ``python -m sphinxcontrib.openapi`` as UTF-8. It was written in the locale encoding before, so non-ASCII text could make the command fail or leave a file that Sphinx cannot read, mostly on Windows.
